@@ -37,8 +37,9 @@ final class FilterPill extends JButton {
         this.options[0] = "전체";
         setContentAreaFilled(false);
         setFocusPainted(false);
+        setRolloverEnabled(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        setBorder(BorderFactory.createEmptyBorder(12, 22, 12, 44)); // 오른쪽은 ∨ 자리. 높이 48px 이상 (NFR-02)
+        setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 36)); // 오른쪽은 ∨ 자리
         addActionListener(e -> showMenu());
         refreshText();
     }
@@ -47,7 +48,7 @@ final class FilterPill extends JButton {
     public void updateUI() {
         setUI(new BasicButtonUI());
         Font base = UIManager.getFont("Button.font");
-        setFont(base.deriveFont(Font.PLAIN, base.getSize2D()));
+        setFont(base.deriveFont(Font.PLAIN, base.getSize2D() - 1));
     }
 
     void onChange(Runnable action) {
@@ -81,19 +82,18 @@ final class FilterPill extends JButton {
     }
 
     private void showMenu() {
-        JPopupMenu menu = new JPopupMenu();
+        JPopupMenu menu = Theme.popupMenu();
         for (int i = 0; i < options.length; i++) {
             int index = i;
-            JMenuItem item = new JMenuItem(options[i]);
+            JMenuItem item = Theme.menuItem(options[i], i == selected);
             item.setFont(getFont().deriveFont(i == selected ? Font.BOLD : Font.PLAIN));
-            item.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 24));
             item.addActionListener(e -> {
                 setSelectedIndex(index);
                 onChange.run();
             });
             menu.add(item);
         }
-        menu.show(this, 0, getHeight() + 4);
+        menu.show(this, 0, getHeight() + 6);
     }
 
     private void refreshText() {
@@ -107,11 +107,17 @@ final class FilterPill extends JButton {
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setColor(selected == 0 ? FILL : Theme.PRIMARY);
-        g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), getHeight(), getHeight()));
+        RoundRectangle2D pill = new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1, getHeight() - 1, getHeight() - 1, getHeight() - 1);
+        g2.setColor(selected == 0 ? Theme.CARD : Theme.PRIMARY);
+        g2.fill(pill);
+        if (selected == 0) {
+            g2.setColor(getModel().isRollover() ? Theme.HINT : Theme.LINE);
+            g2.setStroke(new BasicStroke(1f));
+            g2.draw(pill);
+        }
         // ∨ 표시
-        float size = getFont().getSize2D() * 0.35f;
-        float cx = getWidth() - 26;
+        float size = getFont().getSize2D() * 0.28f;
+        float cx = getWidth() - 20;
         float cy = getHeight() / 2f;
         Path2D chevron = new Path2D.Float();
         chevron.moveTo(cx - size, cy - size / 2);
@@ -120,9 +126,8 @@ final class FilterPill extends JButton {
         g2.setColor(getForeground());
         g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g2.draw(chevron);
-        if (isFocusOwner()) { // 키보드 사용자를 위한 테두리
-            g2.setStroke(new BasicStroke(2f));
-            g2.draw(new RoundRectangle2D.Float(3, 3, getWidth() - 7, getHeight() - 7, getHeight() - 7, getHeight() - 7));
+        if (Theme.showFocus(this)) { // 키보드 사용자를 위한 테두리
+            Theme.paintRing(g2, this, getForeground());
         }
         g2.dispose();
         super.paintComponent(g);

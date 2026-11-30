@@ -218,7 +218,7 @@ public class LookbookPanel extends ScreenPanel {
         }
         detail.removeAll();
 
-        JButton back = Theme.linkButton("← 코디 목록으로"); // 상품 상세의 [← 상품 목록으로]와 같은 모양
+        JButton back = Theme.plainLink("← 코디 목록으로"); // 상품 상세의 [← 상품 목록으로]와 같은 모양
         back.addActionListener(e -> backToList());
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
@@ -256,17 +256,16 @@ public class LookbookPanel extends ScreenPanel {
         info.setOpaque(false);
 
         addBlock(info, LookbookCard.tags(lookbook), 0);
-        addBlock(info, ShopUi.label("<html><div style='width:480px'>" + ShopUi.escape(lookbook.getTitle()) + "</div></html>", 1.5f, Font.BOLD, ShopUi.TEXT), 8);
+        addBlock(info, ShopUi.label("<html><div style='width:480px'>" + ShopUi.escape(lookbook.getTitle()) + "</div></html>", 1.5f, Font.BOLD, ShopUi.TEXT), 12);
         int total = products.stream().mapToInt(Product::getPrice).sum();
-        addBlock(info, ShopUi.label("구성 상품 " + products.size() + "개 · 합계 " + ShopUi.price(total), 1.15f, Font.BOLD,
-                ShopUi.PRIMARY), 8);
+        addBlock(info, ShopUi.hint("구성 상품 " + products.size() + "개"), 14);
+        addBlock(info, ShopUi.label("합계 " + ShopUi.price(total), 1.15f, Font.BOLD, ShopUi.PRIMARY), 4);
 
         JButton addAll = ShopUi.primaryButton("코디 전체 담기");
         addAll.setToolTipText("구성 상품을 한 번에 장바구니에 담습니다");
         addAll.addActionListener(e -> addAllToCart(products));
         addAll.setEnabled(!products.isEmpty());
-        addBlock(info, ShopUi.row(0, addAll), 16);
-        addBlock(info, ShopUi.hint("색상·사이즈는 첫 번째 남은 옵션으로 담깁니다. 장바구니에서 바꿀 수 있어요."), 6);
+        addBlock(info, ShopUi.row(0, addAll), 20);
 
         JPanel list = new JPanel(new GridLayout(0, 1, 0, 10));
         list.setOpaque(false);
@@ -291,12 +290,20 @@ public class LookbookPanel extends ScreenPanel {
                 image.setIcon(ProductThumbnails.get(product.mainImageUrl(), 96, 110, null))));
         row.add(image, BorderLayout.WEST);
 
-        JPanel texts = new JPanel(new GridLayout(0, 1, 0, 2));
+        JPanel texts = new JPanel();
+        texts.setLayout(new BoxLayout(texts, BoxLayout.Y_AXIS));
         texts.setOpaque(false);
         String status = !product.isOnSale() ? "  · 판매 중지" : product.isSoldOut() ? "  · 품절" : "";
-        texts.add(ShopUi.hint(product.getCategory().label() + " · " + product.getBrand() + status));
-        texts.add(ShopUi.label("<html><div style='width:300px'>" + ShopUi.escape(product.getName()) + "</div></html>", 1f, Font.PLAIN, ShopUi.TEXT));
-        texts.add(ShopUi.label(ShopUi.price(product.getPrice()), 1.05f, Font.BOLD, ShopUi.TEXT));
+        JLabel meta = ShopUi.hint(product.getCategory().label() + " · " + product.getBrand() + status);
+        JLabel name = ShopUi.label("<html><div style='width:300px'>" + ShopUi.escape(product.getName()) + "</div></html>", 1f, Font.PLAIN, ShopUi.TEXT);
+        JLabel price = ShopUi.label(ShopUi.price(product.getPrice()), 1.05f, Font.BOLD, ShopUi.TEXT);
+        texts.add(javax.swing.Box.createVerticalGlue());
+        for (JComponent each : List.of(meta, name, price)) {
+            each.setAlignmentX(Component.LEFT_ALIGNMENT);
+            texts.add(each);
+            texts.add(javax.swing.Box.createVerticalStrut(each == price ? 0 : 4));
+        }
+        texts.add(javax.swing.Box.createVerticalGlue());
         row.add(texts, BorderLayout.CENTER);
 
         JButton view = ShopUi.secondaryButton("상품 보기");
@@ -344,7 +351,9 @@ public class LookbookPanel extends ScreenPanel {
         }
         try {
             context.cart.addAll(lines);
-            JOptionPane.showMessageDialog(this, "코디 상품 " + lines.size() + "개를 장바구니에 담았습니다.");
+            frame.refreshCartBadge();
+            com.sadamda.view.Toast.show(this, "코디 상품 " + lines.size() + "개를 장바구니에 담았어요", "장바구니 보기",
+                    () -> frame.navigate(com.sadamda.view.cart.CartPanel.NAME));
         } catch (RuntimeException e) {
             ShopUi.showError(this, frame, e);
         }

@@ -128,9 +128,9 @@ public final class SadamdaLogo extends JButton {
                 bounds.getMaxY() - dot, dot, dot));
         text.dispose();
 
-        if (isFocusOwner()) { // 키보드 사용자를 위한 테두리
+        if (Theme.showFocus(this)) { // 키보드 사용자를 위한 테두리
             g2.setColor(Theme.PRIMARY);
-            g2.setStroke(new BasicStroke(2f));
+            g2.setStroke(new BasicStroke(Theme.RING));
             g2.draw(new RoundRectangle2D.Float(2, 2, getWidth() - 5, getHeight() - 5, 10, 10));
         }
         g2.dispose();

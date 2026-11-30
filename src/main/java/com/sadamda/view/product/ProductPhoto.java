@@ -95,9 +95,9 @@ class ProductPhoto extends JButton {
     protected void paintComponent(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
         paintPhoto(g2, url(), getWidth(), getHeight(), true);
-        if (isFocusOwner()) {
+        if (Theme.showFocus(this)) {
             g2.setColor(Theme.TEXT);
-            g2.setStroke(new BasicStroke(3f));
+            g2.setStroke(new BasicStroke(Theme.RING));
             g2.draw(new RoundRectangle2D.Float(1.5f, 1.5f, getWidth() - 3, getHeight() - 3, ARC, ARC));
         }
         g2.dispose();

@@ -70,6 +70,128 @@ final class TryOnUi {
         return compact(Theme.secondaryButton(text));
     }
 
+    /** 위 도구 막대의 조용한 버튼: 바탕 없이 글자만, 마우스를 올리면 연한 베이지 알약. */
+    static JButton tool(String text) {
+        JButton button = new JButton(text) {
+            @Override
+            public void updateUI() {
+                setUI(new javax.swing.plaf.basic.BasicButtonUI());
+                java.awt.Font base = javax.swing.UIManager.getFont("Button.font");
+                setFont(base.deriveFont(java.awt.Font.BOLD, base.getSize2D() - 1));
+            }
+
+            @Override
+            public java.awt.Dimension getPreferredSize() {
+                return Theme.withSlack(super.getPreferredSize(), getText());
+            }
+
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = smooth(graphics);
+                RoundRectangle2D pill = new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
+                if (isEnabled() && (getModel().isRollover() || getModel().isPressed())) {
+                    g.setColor(getModel().isPressed() ? Theme.BEIGE : Theme.SECONDARY);
+                    g.fill(pill);
+                }
+                if (Theme.showFocus(this)) {
+                    Theme.paintRing(g, this, Theme.TEXT);
+                }
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        button.setForeground(Theme.TEXT);
+        button.setContentAreaFilled(false);
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setBorder(BorderFactory.createEmptyBorder(9, 16, 9, 16));
+        button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        return button;
+    }
+
+    /** 작은 알약 버튼 (아이템 고르기 창). primary 면 진한 차콜, 아니면 연한 베이지. 글씨는 본문보다 1px 작게. */
+    static JButton small(String text, boolean primary) {
+        Color bg = primary ? Theme.PRIMARY : Theme.SECONDARY;
+        JButton button = new JButton(text) {
+            @Override
+            public void updateUI() {
+                setUI(new javax.swing.plaf.basic.BasicButtonUI());
+                java.awt.Font base = javax.swing.UIManager.getFont("Button.font");
+                setFont(base.deriveFont(java.awt.Font.BOLD, base.getSize2D() - 1));
+            }
+
+            @Override
+            public java.awt.Dimension getPreferredSize() {
+                return Theme.withSlack(super.getPreferredSize(), getText());
+            }
+
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = smooth(graphics);
+                g.setColor(Theme.pressedTone(bg, getModel().isPressed(), getModel().isRollover()));
+                g.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), getHeight(), getHeight()));
+                if (Theme.showFocus(this)) {
+                    Theme.paintRing(g, this, getForeground());
+                }
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        button.setForeground(primary ? Color.WHITE : Theme.TEXT);
+        button.setContentAreaFilled(false);
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setBorder(BorderFactory.createEmptyBorder(6, 14, 6, 14));
+        button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        return button;
+    }
+
+    /** 그림 위에 얹는 작은 동그란 아이콘 버튼 (예: 확대). 글자 대신 아이콘, 이름은 풍선 도움말로. */
+    static JButton iconButton(javax.swing.Icon icon, String name) {
+        JButton button = new JButton(icon) {
+            @Override
+            public void updateUI() {
+                setUI(new javax.swing.plaf.basic.BasicButtonUI());
+            }
+
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                Graphics2D g = smooth(graphics);
+                g.setColor(new Color(255, 255, 255, getModel().isRollover() ? 250 : 215));
+                g.fill(new java.awt.geom.Ellipse2D.Float(0, 0, getWidth() - 1, getHeight() - 1));
+                if (Theme.showFocus(this)) {
+                    g.setColor(Theme.TEXT);
+                    g.setStroke(new BasicStroke(Theme.RING));
+                    g.draw(new java.awt.geom.Ellipse2D.Float(1, 1, getWidth() - 3, getHeight() - 3));
+                }
+                g.dispose();
+                super.paintComponent(graphics);
+            }
+        };
+        button.setContentAreaFilled(false);
+        button.setBorderPainted(false);
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setPreferredSize(new java.awt.Dimension(44, 44));
+        button.setToolTipText(name);
+        button.getAccessibleContext().setAccessibleName(name);
+        button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        return button;
+    }
+
+    /** 도구 막대의 버튼 묶음 사이 가는 세로선. */
+    static JComponent toolDivider() {
+        JComponent line = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                g.setColor(Theme.LINE);
+                g.fillRect(getWidth() / 2, 10, 1, getHeight() - 20);
+            }
+        };
+        line.setPreferredSize(new java.awt.Dimension(13, 40));
+        return line;
+    }
+
     static JButton primary(String text) {
         return compact(Theme.primaryButton(text));
     }
@@ -88,6 +210,13 @@ final class TryOnUi {
             }
 
             @Override
+            public java.awt.Dimension getPreferredSize() {
+                // 굵은 글씨의 실제 폭이 잰 값보다 조금 넓어 "…"로 잘리는 일이 없게 여유를 둔다
+                java.awt.Dimension d = super.getPreferredSize();
+                return new java.awt.Dimension(d.width + 12, d.height);
+            }
+
+            @Override
             protected void paintComponent(Graphics graphics) {
                 Graphics2D g = smooth(graphics);
                 RoundRectangle2D pill = new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), getHeight(), getHeight());
@@ -98,9 +227,9 @@ final class TryOnUi {
                     g.setColor(Theme.SECONDARY);
                     g.fill(pill);
                 }
-                if (isFocusOwner()) {
+                if (Theme.showFocus(this)) {
                     g.setColor(Theme.TEXT);
-                    g.setStroke(new BasicStroke(2f));
+                    g.setStroke(new BasicStroke(Theme.RING));
                     g.draw(new RoundRectangle2D.Float(2, 2, getWidth() - 5, getHeight() - 5, getHeight() - 5, getHeight() - 5));
                 }
                 g.dispose();
@@ -111,7 +240,7 @@ final class TryOnUi {
         button.setContentAreaFilled(false);
         button.setFocusPainted(false);
         button.setRolloverEnabled(true);
-        button.setBorder(BorderFactory.createEmptyBorder(13, 26, 13, 26));
+        button.setBorder(BorderFactory.createEmptyBorder(8, 18, 8, 18));
         button.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
         return button;
     }

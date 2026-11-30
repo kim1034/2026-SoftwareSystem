@@ -86,10 +86,7 @@ public class FamilyPanel extends ScreenPanel {
         JLabel title = Theme.label("가족과 함께 고르기", 1.6f, Font.BOLD, Theme.TEXT);
         title.setHorizontalAlignment(SwingConstants.CENTER);
         Theme.addToCard(column, title, 0);
-        JLabel intro = Theme.label("고른 옷을 가족에게 \"어때?\" 물어보고, 가족이 대신 결제해 줄 수도 있어요.",
-                1f, Font.PLAIN, Theme.HINT);
-        intro.setHorizontalAlignment(SwingConstants.CENTER);
-        Theme.addToCard(column, intro, 8);
+
 
         List<AskRequest> toMe = context.family.asksToMe();
         List<AskRequest> mine = context.family.myAsks();

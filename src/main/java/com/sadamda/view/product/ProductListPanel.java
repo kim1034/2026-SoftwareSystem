@@ -79,6 +79,8 @@ public class ProductListPanel extends ScreenPanel {
 
     private final Map<Category, JToggleButton> tabs = new EnumMap<>(Category.class);
     private final ButtonGroup tabGroup = new ButtonGroup();
+    /** 카테고리 탭 줄. 고른 탭 밑의 밑줄이 옆으로 미끄러진다. */
+    private com.sadamda.view.UnderlinePanel tabRow;
     private final JTextField searchField = Theme.textField("상품명이나 종류로 검색 (예: 가디건)");
     private final JLabel searchError = Theme.errorLabel();
 
@@ -99,7 +101,7 @@ public class ProductListPanel extends ScreenPanel {
     private final FilterPill colorFilter = new FilterPill("색상", COLORS);
     private final List<FilterPill> pills = List.of(ageFilter, bodyTypeFilter, sizeFilter, priceFilter, colorFilter);
     private final JCheckBox myBodyBox = Theme.checkBox("내 체형에 맞는 상품");
-    private final Component myBodyGap = javax.swing.Box.createHorizontalStrut(16);
+    private final Component myBodyGap = divider();
     private final JButton sortButton = sortButton();
     private String sort = SORT_POPULAR;
     /** 코드에서 필터 값을 바꾸는 동안에는 목록을 다시 불러오지 않는다. */
@@ -139,10 +141,10 @@ public class ProductListPanel extends ScreenPanel {
     /** 위쪽 머리말: [검색창 검색] / 카테고리 탭. 목록을 내리면 검색창은 올라가 사라지고 탭은 맨 위에 붙어 따라온다 (withStickyTabs). */
     private JPanel createHeader() {
         // 간격을 탭 사이에만 둔다 (FlowLayout 의 간격은 왼쪽 끝에도 생겨서 제목과 줄이 어긋난다).
-        JPanel tabRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 0, 0));
+        tabRow = new com.sadamda.view.UnderlinePanel(new WrapLayout(FlowLayout.LEFT, 0, 0), Theme.PRIMARY, 3, 0);
         tabRow.setOpaque(false);
-        for (Category each : Category.values()) {
-            JToggleButton tab = new CategoryTab(each.label());
+        for (Category each : Category.shopTabs()) {
+            JToggleButton tab = new CategoryTab(each.shopLabel());
             tab.addActionListener(e -> showCategory(each));
             tabGroup.add(tab);
             if (tabRow.getComponentCount() > 0) {
@@ -152,30 +154,21 @@ public class ProductListPanel extends ScreenPanel {
             tabs.put(each, tab);
         }
         tabs.get(Category.TOP).setSelected(true); // 처음에는 상의
+        tabRow.moveTo(tabs.get(Category.TOP));
 
         // UC-05 1단계: 검색어 입력 후 [검색] 또는 Enter
         searchField.setColumns(18);
         searchField.getAccessibleContext().setAccessibleName("상품 검색");
         searchField.addActionListener(e -> search(searchField.getText()));
-        JButton searchButton = Theme.primaryButton("검색");
-        searchButton.addActionListener(e -> search(searchField.getText()));
-        JPanel searchBox = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
-        searchBox.setOpaque(false);
-        searchBox.add(searchError);
-        searchBox.add(searchField);
-        searchBox.add(searchButton);
-
-        JPanel titleRow = new JPanel(new BorderLayout(24, 0));
-        titleRow.setOpaque(false);
-        titleRow.add(searchBox, BorderLayout.EAST);
+        // 검색은 화면 맨 위 검색창 하나로 한다. 이 칸은 검색어를 기억하는 데만 쓰고 화면에 두지 않는다.
 
         // 탭의 밑줄이 머리말 아래 구분선에 닿도록 아래 여백은 두지 않는다.
         JPanel header = new JPanel(new BorderLayout(0, 16));
         header.setOpaque(false);
         header.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE),
-                BorderFactory.createEmptyBorder(24, 48, 0, 48)));
-        header.add(titleRow, BorderLayout.NORTH);
+                BorderFactory.createEmptyBorder(12, 48, 0, 48)));
+        header.add(javax.swing.Box.createVerticalStrut(0), BorderLayout.NORTH);
         header.add(tabRow, BorderLayout.CENTER);
         return header;
     }
@@ -247,7 +240,8 @@ public class ProductListPanel extends ScreenPanel {
                 int width = getWidth() - (bar.isVisible() ? bar.getWidth() : 0); // 스크롤바는 가리지 않는다
                 header.setSize(width, header.getHeight()); // 탭 줄 바꿈(WrapLayout)이 이 폭으로 계산되게
                 int height = header.getPreferredSize().height;
-                header.doLayout();
+                header.invalidate();
+                header.validate(); // 글씨 크기가 바뀌면 탭 줄 안쪽까지 다시 배치한다
                 int maxOffset = tabRow.getY(); // 이만큼 올리면 탭이 맨 위에 닿는다
                 int offset = Math.min(scroll.getViewport().getViewPosition().y, Math.max(0, maxOffset));
                 header.setBounds(0, -offset, width, height);
@@ -277,7 +271,7 @@ public class ProductListPanel extends ScreenPanel {
      *            ☐ 내 체형에 맞는 상품   필터 초기화                         인기순 ↑↓
      */
     private JPanel createFilters() {
-        JPanel pillRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 0, 8));
+        JPanel pillRow = new JPanel(new WrapLayout(FlowLayout.LEFT, 0, 6));
         pillRow.setOpaque(false);
         for (FilterPill pill : pills) {
             pill.onChange(this::filtersChanged);
@@ -294,29 +288,63 @@ public class ProductListPanel extends ScreenPanel {
                 runList();
             }
         });
-        JButton resetLink = Theme.linkButton("필터 초기화");
+        // 오른쪽 묶음: ☐ 내 체형에 맞는 상품 | ↺ 초기화 | 인기순 ∨  (드롭다운 필터와 같은 높이·같은 줄)
+        JButton resetLink = quietButton("필터 초기화");
+        resetLink.setToolTipText("고른 필터와 정렬을 처음대로");
         resetLink.addActionListener(e -> {
             resetFilters();
             runList();
         });
-        JPanel options = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        options.setOpaque(false);
-        options.add(myBodyBox);
-        options.add(myBodyGap);
-        options.add(resetLink);
+        myBodyBox.setIconTextGap(8);
 
-        JPanel optionRow = new JPanel(new BorderLayout(16, 0));
-        optionRow.setOpaque(false);
-        optionRow.add(options, BorderLayout.WEST);
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 6));
+        right.setOpaque(false);
+        right.add(myBodyBox);
+        right.add(myBodyGap);
+        right.add(resetLink);
+        right.add(divider());
         updateSortButton();
-        optionRow.add(sortButton, BorderLayout.EAST);
+        right.add(sortButton);
 
-        JPanel filters = new JPanel(new GridBagLayout());
+        JPanel filters = new JPanel(new BorderLayout(16, 0));
         filters.setOpaque(false);
-        filters.setBorder(BorderFactory.createEmptyBorder(0, 0, 32, 0));
-        Theme.addToCard(filters, pillRow, 0);
-        Theme.addToCard(filters, optionRow, 8);
+        filters.setBorder(BorderFactory.createEmptyBorder(0, 0, 28, 0));
+        filters.add(pillRow, BorderLayout.CENTER);
+        filters.add(right, BorderLayout.EAST);
         return filters;
+    }
+
+    /** 필터 줄 오른쪽 묶음 사이의 가는 세로선. */
+    private static JComponent divider() {
+        JComponent line = new JComponent() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                g.setColor(Theme.LINE);
+                g.fillRect(getWidth() / 2, (getHeight() - 16) / 2, 1, 16);
+            }
+        };
+        line.setPreferredSize(new java.awt.Dimension(25, 36));
+        return line;
+    }
+
+    /** 바탕 없는 작은 글자 버튼. 마우스를 올리면 글자가 진해진다. */
+    private static JButton quietButton(String text) {
+        JButton button = new JButton(text) {
+            @Override
+            public void updateUI() {
+                setUI(new BasicButtonUI());
+                Font base = UIManager.getFont("Button.font");
+                setFont(base.deriveFont(Font.PLAIN, base.getSize2D() - 1));
+            }
+        };
+        button.setContentAreaFilled(false);
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setForeground(Theme.HINT);
+        button.setBorder(BorderFactory.createEmptyBorder(8, 4, 8, 4));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.getModel().addChangeListener(e -> button.setForeground(button.getModel().isRollover() ? Theme.TEXT : Theme.HINT));
+        return button;
     }
 
     /** 오른쪽의 [인기순 ↑↓]. 누르면 정렬 방법을 고르는 목록이 열린다. */
@@ -329,15 +357,39 @@ public class ProductListPanel extends ScreenPanel {
         };
         button.setContentAreaFilled(false);
         button.setFocusPainted(false);
-        button.setBorder(BorderFactory.createEmptyBorder(12, 8, 12, 0));
+        button.setBorder(BorderFactory.createEmptyBorder(8, 4, 8, 0));
+        button.setHorizontalTextPosition(javax.swing.SwingConstants.LEFT);
+        button.setIconTextGap(8);
+        button.setIcon(new javax.swing.Icon() { // 가는 ∨ (글꼴에 없는 기호라 직접 그린다)
+            @Override
+            public void paintIcon(Component c, Graphics g, int x, int y) {
+                Graphics2D g2 = Theme.smooth(g);
+                g2.setColor(Theme.TEXT);
+                g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                java.awt.geom.Path2D v = new java.awt.geom.Path2D.Float();
+                v.moveTo(x + 1, y + 3);
+                v.lineTo(x + 5, y + 7);
+                v.lineTo(x + 9, y + 3);
+                g2.draw(v);
+                g2.dispose();
+            }
+
+            @Override
+            public int getIconWidth() {
+                return 10;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return 10;
+            }
+        });
         button.setForeground(Theme.TEXT);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         button.addActionListener(e -> {
-            JPopupMenu menu = new JPopupMenu();
+            JPopupMenu menu = Theme.popupMenu();
             for (String[] each : SORTS) {
-                JMenuItem item = new JMenuItem(each[0]);
-                item.setFont(button.getFont().deriveFont(each[1].equals(sort) ? Font.BOLD : Font.PLAIN));
-                item.setBorder(BorderFactory.createEmptyBorder(10, 16, 10, 24));
+                JMenuItem item = Theme.menuItem(each[0], each[1].equals(sort));
                 item.addActionListener(ev -> {
                     sort = each[1];
                     updateSortButton();
@@ -345,7 +397,7 @@ public class ProductListPanel extends ScreenPanel {
                 });
                 menu.add(item);
             }
-            menu.show(button, 0, button.getHeight());
+            menu.show(button, button.getWidth() - menu.getPreferredSize().width, button.getHeight() + 6);
         });
         return button;
     }
@@ -353,7 +405,7 @@ public class ProductListPanel extends ScreenPanel {
     private void updateSortButton() {
         for (String[] each : SORTS) {
             if (each[1].equals(sort)) {
-                sortButton.setText(each[0] + "  ↑↓");
+                sortButton.setText(each[0]);
                 sortButton.getAccessibleContext().setAccessibleName("정렬, 지금 " + each[0]);
             }
         }
@@ -375,9 +427,11 @@ public class ProductListPanel extends ScreenPanel {
 
     /** UC-04 1~2단계: 카테고리 탭을 고른다. 고른 필터·정렬은 그대로 둔다. */
     private void showCategory(Category selected) {
+        selected = selected.shopTab();
         category = selected;
         keyword = null;
         tabs.get(selected).setSelected(true);
+        tabRow.moveTo(tabs.get(selected));
         clearSearchBox();
         runList();
     }
@@ -405,6 +459,7 @@ public class ProductListPanel extends ScreenPanel {
         searchError.setText("");
         Theme.setInvalid(searchField, false);
         tabGroup.clearSelection(); // 검색 결과는 특정 카테고리가 아니다
+        tabRow.moveTo(null);
         keyword = trimmed;
         resetFilters();
         runList();
@@ -420,7 +475,7 @@ public class ProductListPanel extends ScreenPanel {
         myBodyGap.setVisible(myBodyBox.isVisible());
         List<Product> found = context.product.search(currentFilter());
         if (keyword == null) {
-            found = found.stream().filter(product -> product.getCategory() == category).toList();
+            found = found.stream().filter(product -> product.getCategory().shopTab() == category).toList();
         }
         results = items(found);
         if (!results.isEmpty()) {
@@ -580,8 +635,6 @@ public class ProductListPanel extends ScreenPanel {
      * [글씨 크기]를 바꿔도 탭 글씨는 "보통" 크기로 고정한다 (탭이 한 줄에 들어가게).
      */
     private static final class CategoryTab extends JToggleButton {
-        /** "보통" 글씨(본문 18px)일 때의 카테고리 글씨 크기. */
-        private static final float FIXED_SIZE = 20f;
         private static final int UNDERLINE = 3;
 
         CategoryTab(String text) {
@@ -600,9 +653,19 @@ public class ProductListPanel extends ScreenPanel {
             updateStyle();
         }
 
+        @Override
+        public java.awt.Dimension getPreferredSize() {
+            // 굵은 글씨 기준으로 폭을 잡아, 고르거나 글씨를 키워도 잘리지 않게 한다
+            Font bold = getFont().deriveFont(Font.BOLD);
+            java.awt.Insets in = getInsets();
+            int w = getFontMetrics(bold).stringWidth(getText()) + in.left + in.right + 4;
+            int h = getFontMetrics(bold).getHeight() + in.top + in.bottom;
+            return new java.awt.Dimension(w, h);
+        }
+
         private void updateStyle() {
             Font base = UIManager.getFont("Button.font");
-            setFont(base.deriveFont(isSelected() ? Font.BOLD : Font.PLAIN, FIXED_SIZE));
+            setFont(base.deriveFont(isSelected() ? Font.BOLD : Font.PLAIN, base.getSize2D())); // [글씨 크기]를 따른다
             setForeground(isSelected() ? Theme.TEXT : Theme.HINT);
         }
 
@@ -610,13 +673,9 @@ public class ProductListPanel extends ScreenPanel {
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
             Graphics2D g2 = (Graphics2D) g.create();
-            if (isSelected()) {
-                g2.setColor(Theme.PRIMARY);
-                g2.fillRect(0, getHeight() - UNDERLINE, getWidth(), UNDERLINE);
-            }
-            if (isFocusOwner()) { // 키보드 사용자를 위한 테두리
+            if (Theme.showFocus(this)) { // 키보드 사용자를 위한 테두리
                 g2.setColor(Theme.TEXT);
-                g2.setStroke(new BasicStroke(2f));
+                g2.setStroke(new BasicStroke(Theme.RING));
                 g2.drawRect(1, 1, getWidth() - 3, getHeight() - UNDERLINE - 3);
             }
             g2.dispose();

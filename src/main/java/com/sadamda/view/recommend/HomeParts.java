@@ -79,6 +79,15 @@ final class HomeParts {
         g.drawImage(image, ix, iy, iw, ih, null);
     }
 
+    /** 사진을 잘리지 않게 w×h 칸 가운데에 통째로 그린다 (남는 곳은 바탕색). */
+    static void drawContain(Graphics2D g, BufferedImage image, int w, int h) {
+        double scale = Math.min((double) w / image.getWidth(), (double) h / image.getHeight());
+        int iw = (int) Math.round(image.getWidth() * scale);
+        int ih = (int) Math.round(image.getHeight() * scale);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(image, (w - iw) / 2, (h - ih) / 2, iw, ih, null);
+    }
+
     static Font font(float scale, int style) {
         Font base = UIManager.getFont("Label.font");
         return base.deriveFont(style, base.getSize2D() * scale);
@@ -111,9 +120,34 @@ final class HomeParts {
             add(text, c);
         }
 
+        /** 사진 비율 그대로 높이를 정해 사진이 잘리지 않게 한다 (폭이 바뀌면 높이도 바뀐다). */
+        Banner wholePicture() {
+            wholePicture = true;
+            addComponentListener(new java.awt.event.ComponentAdapter() {
+                private int lastWidth = -1;
+
+                @Override
+                public void componentResized(java.awt.event.ComponentEvent e) {
+                    if (getWidth() != lastWidth) {
+                        lastWidth = getWidth();
+                        revalidate();
+                    }
+                }
+            });
+            return this;
+        }
+
+        private boolean wholePicture;
+
         @Override
         public Dimension getPreferredSize() {
             Dimension size = super.getPreferredSize();
+            BufferedImage image = wholePicture ? banner(file) : null;
+            if (image != null && getWidth() > 0) {
+                // 사진 위쪽 1/3(빈 벽)은 잘라 내고 아래 2/3 만 보여 준다
+                int fitted = (int) Math.round(getWidth() * (double) image.getHeight() / image.getWidth() * 2 / 3);
+                return new Dimension(size.width, Math.max(fitted, size.height));
+            }
             return new Dimension(size.width, Math.max(height, size.height));
         }
 
@@ -160,7 +194,7 @@ final class HomeParts {
                 g.setColor(fallback);
                 g.fillRect(0, 0, w, h);
                 if (image != null) {
-                    drawCover(g, image, 0, 0, w, h, focusX, 0.5);
+                    drawCover(g, image, 0, 0, w, h, focusX, wholePicture ? 1.0 : 0.5);
                 }
             }
             g.dispose();
@@ -279,9 +313,9 @@ final class HomeParts {
                 clip.drawImage(image, x, 0, s, s, null);
                 clip.dispose();
             }
-            boolean active = getModel().isRollover() || isFocusOwner();
+            boolean active = getModel().isRollover() || Theme.showFocus(this);
             g.setColor(active ? Theme.GOLD_BORDER : Theme.LINE);
-            g.setStroke(new BasicStroke(active ? 2.4f : 1.2f));
+            g.setStroke(new BasicStroke(active ? Theme.RING : 1f));
             g.draw(new RoundRectangle2D.Float(x + 1, 1, s - 2, s - 2, 18, 18));
             g.setFont(getFont());
             g.setColor(Theme.TEXT);
@@ -337,9 +371,9 @@ final class HomeParts {
                 g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
                 g.drawImage(image, getWidth() - s - 28, (getHeight() - s) / 2, s, s, null);
             }
-            if (getModel().isRollover() || isFocusOwner()) {
+            if (getModel().isRollover() || Theme.showFocus(this)) {
                 g.setColor(Theme.HINT);
-                g.setStroke(new BasicStroke(1.6f));
+                g.setStroke(new BasicStroke(Theme.RING));
                 g.draw(shape);
             }
             g.dispose();
@@ -355,7 +389,7 @@ final class HomeParts {
             @Override
             public void updateUI() {
                 setUI(new BasicToggleButtonUI());
-                setFont(font(1f, Font.BOLD));
+                setFont(font(0.9f, Font.BOLD));
             }
 
             @Override
@@ -363,16 +397,15 @@ final class HomeParts {
                 Graphics2D g = Theme.smooth(graphics);
                 RoundRectangle2D shape = new RoundRectangle2D.Float(0.5f, 0.5f, getWidth() - 1, getHeight() - 1,
                         getHeight(), getHeight());
-                g.setColor(isSelected() ? Theme.GOLD : Theme.CARD);
+                // 고른 것은 바탕 그대로 두고 테두리만 골드로 (노랗게 칠하지 않는다)
+                g.setColor(Theme.CARD);
                 g.fill(shape);
-                if (!isSelected()) {
-                    g.setColor(getModel().isRollover() ? Theme.HINT : Theme.LINE);
-                    g.setStroke(new BasicStroke(1.4f));
-                    g.draw(shape);
-                }
-                if (isFocusOwner()) {
+                g.setColor(isSelected() ? Theme.GOLD_BORDER : getModel().isRollover() ? Theme.HINT : Theme.LINE);
+                g.setStroke(new BasicStroke(isSelected() ? Theme.RING : 1f));
+                g.draw(shape);
+                if (Theme.showFocus(this)) {
                     g.setColor(Theme.TEXT);
-                    g.setStroke(new BasicStroke(2f));
+                    g.setStroke(new BasicStroke(Theme.RING));
                     g.draw(new RoundRectangle2D.Float(3, 3, getWidth() - 7, getHeight() - 7,
                             getHeight() - 7, getHeight() - 7));
                 }
@@ -384,7 +417,9 @@ final class HomeParts {
         pill.setContentAreaFilled(false);
         pill.setFocusPainted(false);
         pill.setRolloverEnabled(true);
-        pill.setBorder(BorderFactory.createEmptyBorder(12, 28, 12, 28)); // 48px 이상 (NFR-02)
+        pill.setBorder(BorderFactory.createEmptyBorder(7, 18, 7, 18));
+        pill.setForeground(Theme.HINT);
+        pill.addItemListener(e -> pill.setForeground(pill.isSelected() ? Theme.TEXT : Theme.HINT));
         pill.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return pill;
     }
@@ -416,7 +451,7 @@ final class HomeParts {
                 @Override
                 public Dimension getPreferredSize() {
                     int w = Math.max(160, getWidth());
-                    return new Dimension(200, w);
+                    return new Dimension(200, Math.round(w * 1.25f)); // 상품 사진(세로)에 맞춘 4:5 칸
                 }
 
                 @Override
@@ -431,22 +466,25 @@ final class HomeParts {
                     if (image != null) {
                         Graphics2D clip = (Graphics2D) g.create();
                         clip.clip(box);
-                        drawCover(clip, image, 0, 0, w, h, 0.5, 0.25);
+                        drawContain(clip, image, w, h); // 잘리지 않게 칸 안에 통째로
                         clip.dispose();
                     }
                     if (rank <= 0) {
                         g.dispose();
                         return;
                     }
-                    // 순위 뱃지
-                    String text = String.format("%02d", rank);
-                    g.setFont(font(0.95f, Font.BOLD));
-                    FontMetrics fm = g.getFontMetrics();
-                    int d = Math.max(40, fm.stringWidth(text) + 16);
-                    g.setColor(Theme.GOLD);
-                    g.fill(new Ellipse2D.Float(12, 12, d, d));
+                    // 순위 숫자: 동그라미 없이 굵은 큰 숫자. 어떤 사진 위에서도 보이게 흰 테두리를 두른다
+                    String text = String.valueOf(rank);
+                    Font numberFont = font(2.1f, Font.BOLD);
+                    java.awt.font.TextLayout layout = new java.awt.font.TextLayout(text, numberFont,
+                            g.getFontRenderContext());
+                    java.awt.Shape outline = layout.getOutline(java.awt.geom.AffineTransform.getTranslateInstance(
+                            16, 14 + layout.getAscent()));
+                    g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.setColor(Color.WHITE);
+                    g.draw(outline);
                     g.setColor(Theme.TEXT);
-                    g.drawString(text, 12 + (d - fm.stringWidth(text)) / 2, 12 + (d - fm.getHeight()) / 2 + fm.getAscent());
+                    g.fill(outline);
                     g.dispose();
                 }
             };
@@ -525,20 +563,17 @@ final class HomeParts {
             float s = 22;
             float x = (getWidth() - s) / 2f;
             float y = (getHeight() - s) / 2f + 1;
-            Path2D heart = new Path2D.Float();
-            heart.moveTo(x + s / 2, y + s * 0.90f);
-            heart.curveTo(x - s * 0.08f, y + s * 0.50f, x + s * 0.02f, y - s * 0.02f, x + s / 2, y + s * 0.24f);
-            heart.curveTo(x + s * 0.98f, y - s * 0.02f, x + s * 1.08f, y + s * 0.50f, x + s / 2, y + s * 0.90f);
-            heart.closePath();
+            Path2D heart = Theme.heart(x, y, s);
             if (wished) {
-                g.setColor(Theme.ERROR);
+                g.setColor(Theme.WISHED);
                 g.fill(heart);
             }
-            g.setColor(wished ? Theme.ERROR : Theme.HINT);
-            g.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(wished ? Theme.WISHED : Theme.HINT);
+            g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(heart);
-            if (isFocusOwner()) {
+            if (Theme.showFocus(this)) {
                 g.setColor(Theme.TEXT);
+                g.setStroke(new BasicStroke(Theme.RING));
                 g.draw(new RoundRectangle2D.Float(2, 2, getWidth() - 5, getHeight() - 5, 10, 10));
             }
             g.dispose();

@@ -20,13 +20,14 @@ import java.awt.geom.RoundRectangle2D;
 final class HeartButton extends JButton {
     private static final Color WISHED = new Color(0xE53935);
 
-    static final int SIZE = 48;
+    static final int SIZE = 44;
 
     HeartButton() {
         setContentAreaFilled(false);
         setBorderPainted(false);
         setFocusPainted(false);
         setOpaque(false);
+        setRolloverEnabled(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
@@ -37,34 +38,22 @@ final class HeartButton extends JButton {
 
     @Override
     protected void paintComponent(Graphics g) {
-        Graphics2D g2 = (Graphics2D) g.create();
-        g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        float size = getWidth() * 0.66f;
-        float x = (getWidth() - size) / 2;
-        float y = (getHeight() - size) / 2 + size * 0.04f;
-        Path2D heartShape = heart(x, y, size);
-        // 밝은 사진 위에서도 하얀 테두리가 보이게, 테두리 바깥에 진한 그림자를 먼저 그린다.
-        g2.setColor(new Color(0, 0, 0, 90));
-        g2.setStroke(new BasicStroke(6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        // 홈 카드의 하트(HomeParts.HeartToggle)와 같은 모양: 가는 회색 선, 찜하면 같은 크기로 빨갛게 채운다
+        Graphics2D g2 = Theme.smooth(g);
+        float size = 22;
+        Path2D heartShape = Theme.heart((getWidth() - size) / 2f, (getHeight() - size) / 2f + 1, size);
+        if (isSelected()) {
+            g2.setColor(Theme.WISHED);
+            g2.fill(heartShape);
+        }
+        g2.setColor(isSelected() ? Theme.WISHED : getModel().isRollover() ? Theme.TEXT : Theme.HINT);
+        g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g2.draw(heartShape);
-        g2.setColor(isSelected() ? WISHED : new Color(0, 0, 0, 45)); // 찜 안 했으면 안쪽을 살짝 어둡게
-        g2.fill(heartShape);
-        g2.setColor(Color.WHITE);
-        g2.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g2.draw(heartShape);
-        if (isFocusOwner()) { // 키보드 사용자를 위한 테두리
+        if (Theme.showFocus(this)) { // 키보드 사용자를 위한 테두리
             g2.setColor(Theme.TEXT);
-            g2.draw(new RoundRectangle2D.Float(2, 2, getWidth() - 5, getHeight() - 5, 12, 12));
+            g2.setStroke(new BasicStroke(Theme.RING));
+            g2.draw(new java.awt.geom.RoundRectangle2D.Float(2, 2, getWidth() - 5, getHeight() - 5, 10, 10));
         }
         g2.dispose();
-    }
-
-    private static Path2D heart(float x, float y, float size) {
-        Path2D path = new Path2D.Float();
-        path.moveTo(x + size / 2, y + size * 0.92f);
-        path.curveTo(x - size * 0.10f, y + size * 0.50f, x + size * 0.02f, y - size * 0.02f, x + size / 2, y + size * 0.24f);
-        path.curveTo(x + size * 0.98f, y - size * 0.02f, x + size * 1.10f, y + size * 0.50f, x + size / 2, y + size * 0.92f);
-        path.closePath();
-        return path;
     }
 }

@@ -81,8 +81,12 @@ class ProductCard extends JButton {
 
     @Override
     public void doLayout() {
-        int photoHeight = photoHeight(getWidth());
-        heart.setBounds(getWidth() - HeartButton.SIZE - 4, photoHeight - HeartButton.SIZE - 4, HeartButton.SIZE, HeartButton.SIZE);
+        // 홈 카드와 같이 하트는 사진 위가 아니라 가격 줄 오른쪽 끝에 둔다
+        int priceY = photoHeight(getWidth()) + GAP_BELOW_PHOTO + getFontMetrics(brandFont()).getHeight() + GAP_BELOW_BRAND
+                + getFontMetrics(nameFont()).getHeight() * 2 + GAP_BELOW_NAME;
+        int priceHeight = getFontMetrics(priceFont()).getHeight();
+        int size = 44;
+        heart.setBounds(getWidth() - size + 10, priceY + (priceHeight - size) / 2, size, size);
     }
 
     private void updateHeart() {
@@ -150,8 +154,8 @@ class ProductCard extends JButton {
         g2.setFont(statsFont());
         g2.drawString(statsText(), 0, y + g2.getFontMetrics().getAscent());
 
-        if (isFocusOwner()) { // 키보드로 왔을 때 사진 둘레에 테두리 (포커스 표시)
-            g2.setStroke(new BasicStroke(3f));
+        if (Theme.showFocus(this)) { // 키보드로 왔을 때 사진 둘레에 테두리 (포커스 표시)
+            g2.setStroke(new BasicStroke(Theme.RING));
             g2.draw(new RoundRectangle2D.Float(1.5f, 1.5f, width - 3, photoHeight - 3, PHOTO_ARC, PHOTO_ARC));
         }
         g2.dispose();

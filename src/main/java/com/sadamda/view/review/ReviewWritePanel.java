@@ -458,8 +458,8 @@ public class ReviewWritePanel extends ScreenPanel {
             FontMetrics fm = g2.getFontMetrics();
             g2.drawString(glyph, (getWidth() - fm.stringWidth(glyph)) / 2,
                     (getHeight() - fm.getHeight()) / 2 + fm.getAscent());
-            if (isFocusOwner()) {
-                g2.setStroke(new BasicStroke(2f));
+            if (Theme.showFocus(this)) {
+                g2.setStroke(new BasicStroke(Theme.RING));
                 g2.draw(new RoundRectangle2D.Float(2, 2, getWidth() - 5, getHeight() - 5, 12, 12));
             }
             g2.dispose();

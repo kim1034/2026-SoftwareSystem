@@ -30,6 +30,7 @@ import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
@@ -68,14 +69,117 @@ public final class Theme {
     public static final Color GOLD_TEXT = new Color(0x9A6D0F);   // 흰 배경 위 골드 글씨 (4.9:1)
     public static final Color GOLD_BORDER = new Color(0xD4A234); // 검색창·지금 메뉴 밑줄
     public static final Color BEIGE = new Color(0xEADFCF);       // [장바구니 담기] 버튼. TEXT 글씨 대비 12:1
-    public static final Color OLIVE = new Color(0x6F7236);       // [AI로 입어보기] 버튼. 흰 글씨 대비 5.1:1
+    public static final Color OLIVE = GOLD;                      // 예전 올리브 자리. 브랜드 골드로 통일
     public static final Color PROMO_ROSE = new Color(0xF6E9E6);  // 홈 프로모션 카드
-    public static final Color PROMO_OLIVE = new Color(0xEFECDF);
+    public static final Color PROMO_OLIVE = new Color(0xF5ECD8); // 연한 골드 (브랜드 색)
 
     private static final float ARC = 14;
     private static final String INVALID = "Theme.invalid";
+    /** 마우스를 올리거나 키보드로 왔을 때 그리는 테두리 굵기. 앱 전체에서 같다. */
+    public static final float RING = 1.5f;
+
+    /** 마지막 입력이 키보드였는지. 마우스로 누른 버튼에는 포커스 테두리를 그리지 않는다. */
+    private static volatile boolean keyboardInput;
+    private static boolean defaultsInstalled;
 
     private Theme() {
+    }
+
+    /**
+     * 앱 전체 기본 모양: 얇은 스크롤 막대, 안내 창, 마우스/키보드 입력 추적. MainFrame 을 만들기 전에 한 번 부른다.
+     */
+    public static synchronized void installDefaults() {
+        if (defaultsInstalled) {
+            return;
+        }
+        defaultsInstalled = true;
+        UIManager.put("ScrollBarUI", ThinScrollBarUI.class.getName());
+        UIManager.put("ScrollBar.width", ThinScrollBarUI.THICKNESS);
+        UIManager.put("OptionPaneUI", ThemedOptionPaneUI.class.getName());
+        UIManager.put("OptionPane.background", CARD);
+        // 버튼 글자 뒤의 "(Y)" 같은 단축키 표시를 없앤다
+        UIManager.put("OptionPane.yesButtonText", "예");
+        UIManager.put("OptionPane.noButtonText", "아니요");
+        UIManager.put("OptionPane.okButtonText", "확인");
+        UIManager.put("OptionPane.cancelButtonText", "취소");
+        for (String key : new String[]{"yes", "no", "ok", "cancel"}) {
+            UIManager.put("OptionPane." + key + "ButtonMnemonic", "0");
+        }
+        UIManager.put("Panel.background", CARD);
+        UIManager.put("ToolTip.background", PRIMARY);
+        UIManager.put("ToolTip.foreground", Color.WHITE);
+        UIManager.put("ToolTip.border", BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        UIManager.put("ComboBoxUI", ThemedComboBoxUI.class.getName());
+        UIManager.put("ComboBox.selectionBackground", SECONDARY);
+        UIManager.put("PopupMenu.border", new PopupBorder());
+        UIManager.put("PopupMenu.background", CARD);
+        UIManager.put("MenuItem.background", CARD);
+        UIManager.put("MenuItem.selectionBackground", SECONDARY);
+        UIManager.put("MenuItem.selectionForeground", TEXT);
+        UIManager.put("MenuItem.border", BorderFactory.createEmptyBorder(8, 14, 8, 24));
+        UIManager.put("MenuItem.acceleratorForeground", HINT);
+        UIManager.put("Spinner.border", new RoundBorder());
+        UIManager.put("ComboBox.selectionForeground", TEXT);
+        UIManager.put("List.selectionBackground", SECONDARY);
+        UIManager.put("List.selectionForeground", TEXT);
+        UIManager.put("Button.focus", new Color(0, 0, 0, 0));
+        UIManager.put("ToggleButton.focus", new Color(0, 0, 0, 0));
+        UIManager.put("CheckBox.focus", new Color(0, 0, 0, 0));
+        UIManager.put("Button.select", SECONDARY);
+        UIManager.put("ToggleButton.select", SECONDARY);
+        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(event -> {
+            int id = event.getID();
+            if (id == java.awt.event.KeyEvent.KEY_PRESSED) {
+                keyboardInput = true;
+            } else if (id == java.awt.event.MouseEvent.MOUSE_PRESSED) {
+                keyboardInput = false;
+            }
+        }, java.awt.AWTEvent.KEY_EVENT_MASK | java.awt.AWTEvent.MOUSE_EVENT_MASK);
+    }
+
+    /**
+     * 원티드 산스는 자리를 잴 때와 그릴 때의 글자 폭이 1~3px 다를 때가 있어, 글자가 "…"로 잘리지 않게 폭에 여유를 더한다.
+     */
+    public static java.awt.Dimension withSlack(java.awt.Dimension size, String text) {
+        if (text == null || text.isEmpty() || text.startsWith("<html>")) {
+            return size;
+        }
+        return new java.awt.Dimension(size.width + 2 + text.length() / 2, size.height);
+    }
+
+    /**
+     * 앱 버튼 여백을 줄인다. 화면마다 따로 준 여백(setBorder)도 한꺼번에 작아지도록 버튼의 getInsets 에서 부른다.
+     */
+    public static Insets compact(Insets in) {
+        return new Insets(Math.round(in.top * 0.6f), Math.round(in.left * 0.62f),
+                Math.round(in.bottom * 0.6f), Math.round(in.right * 0.62f));
+    }
+
+    /** 키보드로 포커스가 와 있을 때만 true. 마우스로 누른 뒤에는 테두리를 그리지 않는다. */
+    public static boolean showFocus(Component c) {
+        return keyboardInput && c.isFocusOwner();
+    }
+
+    /** 누르거나 마우스를 올렸을 때 바탕색을 살짝만 바꾼다 (진한 덩어리가 튀지 않게). */
+    public static Color pressedTone(Color base, boolean pressed, boolean rollover) {
+        float amount = pressed ? 0.10f : rollover ? 0.05f : 0f;
+        if (amount == 0f) {
+            return base;
+        }
+        boolean dark = !isLight(base);
+        Color toward = dark ? Color.WHITE : Color.BLACK;
+        return new Color(
+                Math.round(base.getRed() + (toward.getRed() - base.getRed()) * amount),
+                Math.round(base.getGreen() + (toward.getGreen() - base.getGreen()) * amount),
+                Math.round(base.getBlue() + (toward.getBlue() - base.getBlue()) * amount));
+    }
+
+    /** 알약 모양 버튼 안쪽의 포커스 테두리 (굵기 RING). */
+    public static void paintRing(Graphics2D g2, Component c, Color color) {
+        g2.setColor(color);
+        g2.setStroke(new BasicStroke(RING));
+        float arc = c.getHeight() - 6;
+        g2.draw(new RoundRectangle2D.Float(3, 3, c.getWidth() - 6.5f, c.getHeight() - 6.5f, arc, arc));
     }
 
     /** 기본 글씨 크기의 scale 배 크기 라벨. 글씨 크기를 바꾸면 함께 바뀐다. */
@@ -86,6 +190,11 @@ public final class Theme {
                 super.updateUI();
                 Font base = UIManager.getFont("Label.font");
                 setFont(base.deriveFont(style, base.getSize2D() * scale));
+            }
+
+            @Override
+            public java.awt.Dimension getPreferredSize() {
+                return withSlack(super.getPreferredSize(), getText());
             }
         };
         label.setForeground(color);
@@ -226,26 +335,72 @@ public final class Theme {
         return field;
     }
 
-    /** macOS 기본 콤보박스는 글씨가 커져도 높이가 그대로라 글자가 잘려서, 기본 Swing 모양을 쓴다. */
+    /**
+     * 둥근 테두리 드롭다운. 오른쪽에 가는 ∨, 펼친 목록은 흰 바탕에 여백 있는 줄.
+     * macOS 기본 콤보박스는 글씨가 커져도 높이가 그대로라 글자가 잘려서, 기본 Swing 모양 위에 직접 그린다.
+     */
     public static JComboBox<String> comboBox(String... items) {
-        JComboBox<String> box = new JComboBox<>(items) {
-            @Override
-            public void updateUI() {
-                setUI(new BasicComboBoxUI() {
-                    @Override
-                    protected JButton createArrowButton() {
-                        JButton arrow = new BasicArrowButton(SwingConstants.SOUTH, CARD, CARD, HINT, CARD);
-                        arrow.setBorder(BorderFactory.createEmptyBorder());
-                        return arrow;
-                    }
-                });
-                setBorder(new RoundBorder());
-                setBackground(CARD);
-                setForeground(TEXT);
-            }
-        };
+        JComboBox<String> box = new JComboBox<>(items); // 모양은 ThemedComboBoxUI (installDefaults 에서 앱 전체에 등록)
+        box.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         repaintOnFocus(box);
         return box;
+    }
+
+    /** 입력칸·드롭다운의 둥근 테두리. */
+    static AbstractBorder roundBorder() {
+        return new RoundBorder();
+    }
+
+    /** 펼친 목록·메뉴의 테두리. */
+    static AbstractBorder popupBorder() {
+        return new PopupBorder();
+    }
+
+    /** 흰 바탕에 얇은 테두리를 두른 펼침 메뉴 (필터·정렬 등). */
+    public static javax.swing.JPopupMenu popupMenu() {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        menu.setBackground(CARD);
+        menu.setBorder(new PopupBorder());
+        return menu;
+    }
+
+    /** popupMenu 의 한 줄. 지금 고른 값이면 굵게, 마우스를 올리면 연한 베이지. */
+    public static javax.swing.JMenuItem menuItem(String text, boolean current) {
+        javax.swing.JMenuItem item = new javax.swing.JMenuItem(text) {
+            @Override
+            public void updateUI() {
+                setUI(new javax.swing.plaf.basic.BasicMenuItemUI() {
+                    @Override
+                    protected void installDefaults() {
+                        super.installDefaults();
+                        selectionBackground = SECONDARY;
+                        selectionForeground = TEXT;
+                        acceleratorFont = menuItem.getFont();
+                    }
+                });
+                Font base = UIManager.getFont("MenuItem.font");
+                setFont(base.deriveFont(current ? Font.BOLD : Font.PLAIN));
+            }
+        };
+        item.setBackground(CARD);
+        item.setForeground(TEXT);
+        item.setBorder(BorderFactory.createEmptyBorder(10, 18, 10, 28));
+        item.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return item;
+    }
+
+    /** 펼친 목록 테두리: 얇은 선 + 위아래 여백. */
+    private static final class PopupBorder extends AbstractBorder {
+        @Override
+        public void paintBorder(Component c, Graphics g, int x, int y, int width, int height) {
+            g.setColor(LINE);
+            g.drawRect(x, y, width - 1, height - 1);
+        }
+
+        @Override
+        public Insets getBorderInsets(Component c) {
+            return new Insets(6, 1, 6, 1);
+        }
     }
 
     /** 주 버튼: 검정 바탕에 흰 글씨. */
@@ -278,10 +433,20 @@ public final class Theme {
             @Override
             public void updateUI() {
                 setUI(new BasicButtonUI());
-                // 버튼 글씨는 본문보다 2px 크게: 보통 18px → 20px (NFR-01)
+                // 버튼 글씨는 본문보다 1px 크게
                 Font base = UIManager.getFont("Button.font");
                 float size = fixedBaseSize == null ? base.getSize2D() : fixedBaseSize;
-                setFont(base.deriveFont(Font.BOLD, size + 2));
+                setFont(base.deriveFont(Font.BOLD, size));
+            }
+
+            @Override
+            public Insets getInsets() {
+                return compact(super.getInsets());
+            }
+
+            @Override
+            public java.awt.Dimension getPreferredSize() {
+                return withSlack(super.getPreferredSize(), getText());
             }
 
             @Override
@@ -291,7 +456,7 @@ public final class Theme {
                     paintDisabled(this, g2);
                     return;
                 }
-                g2.setColor(getModel().isPressed() ? background.darker() : background);
+                g2.setColor(pressedTone(background, getModel().isPressed(), getModel().isRollover()));
                 g2.fill(new RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), getHeight(), getHeight())); // 알약 모양
                 g2.dispose();
                 super.paintComponent(g);
@@ -301,7 +466,8 @@ public final class Theme {
         button.setForeground(foreground);
         button.setContentAreaFilled(false);
         button.setFocusPainted(false);
-        button.setBorder(BorderFactory.createEmptyBorder(14, 48, 14, 48)); // 높이 48px 이상 (NFR-02)
+        button.setRolloverEnabled(true);
+        button.setBorder(BorderFactory.createEmptyBorder(12, 32, 12, 32));
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return button;
     }
@@ -328,8 +494,28 @@ public final class Theme {
         button.setForeground(PRIMARY);
         button.setContentAreaFilled(false);
         button.setFocusPainted(false);
-        button.setBorder(BorderFactory.createEmptyBorder(14, 12, 14, 12));
+        button.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        return button;
+    }
+
+    /** 밑줄 없는 글자 버튼 (예: [← 상품 목록으로]). 회색 글씨, 마우스를 올리면 진해진다. */
+    public static JButton plainLink(String text) {
+        JButton button = new JButton(text) {
+            @Override
+            public void updateUI() {
+                setUI(new BasicButtonUI());
+                setFont(UIManager.getFont("Button.font").deriveFont(Font.PLAIN));
+            }
+        };
+        button.setForeground(HINT);
+        button.setContentAreaFilled(false);
+        button.setFocusPainted(false);
+        button.setRolloverEnabled(true);
+        button.setRequestFocusEnabled(false);
+        button.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 8));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.getModel().addChangeListener(e -> button.setForeground(button.getModel().isRollover() ? TEXT : HINT));
         return button;
     }
 
@@ -370,7 +556,17 @@ public final class Theme {
             public void updateUI() {
                 setUI(new BasicToggleButtonUI());
                 Font base = UIManager.getFont("Button.font");
-                setFont(base.deriveFont(Font.BOLD, base.getSize2D() + 2));
+                setFont(base.deriveFont(Font.BOLD, base.getSize2D()));
+            }
+
+            @Override
+            public Insets getInsets() {
+                return compact(super.getInsets());
+            }
+
+            @Override
+            public java.awt.Dimension getPreferredSize() {
+                return withSlack(super.getPreferredSize(), getText());
             }
 
             @Override
@@ -387,7 +583,7 @@ public final class Theme {
                 if (outline && isSelected() && isLight(selectedFill)) {
                     // 화이트·아이보리처럼 밝은 색을 골랐을 때도 고르지 않은 칩과 구분되게 진한 테두리
                     g2.setColor(PRIMARY);
-                    g2.setStroke(new BasicStroke(2f));
+                    g2.setStroke(new BasicStroke(RING));
                     g2.draw(new RoundRectangle2D.Float(1f, 1f, getWidth() - 2, getHeight() - 2,
                             getHeight() - 1, getHeight() - 1));
                 } else if (outline && !isSelected()) {
@@ -403,7 +599,7 @@ public final class Theme {
         chip.addItemListener(e -> chip.setForeground(chip.isSelected() ? selectedText : TEXT));
         chip.setContentAreaFilled(false);
         chip.setFocusPainted(false);
-        chip.setBorder(BorderFactory.createEmptyBorder(14, 32, 14, 32));
+        chip.setBorder(BorderFactory.createEmptyBorder(10, 24, 10, 24));
         chip.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return chip;
     }
@@ -414,6 +610,7 @@ public final class Theme {
             @Override
             public void updateUI() {
                 setUI(new BasicCheckBoxUI());
+                setFont(UIManager.getFont("Label.font").deriveFont(Font.PLAIN)); // 본문과 같은 크기, [글씨 크기]를 따른다
             }
         };
         box.setIcon(new CheckIcon(box, false));
@@ -490,14 +687,11 @@ public final class Theme {
      * 글자색은 배경 대비 4.5:1 이상이라 테두리도 잘 보인다.
      */
     private static void paintFocusRing(AbstractButton button, Graphics g) {
-        if (!button.isFocusOwner()) {
+        if (!showFocus(button)) {
             return;
         }
         Graphics2D g2 = smooth(g);
-        g2.setColor(button.getForeground());
-        g2.setStroke(new BasicStroke(2f));
-        float arc = button.getHeight() - 7; // 알약 모양 버튼에 맞춘 둥근 테두리
-        g2.draw(new RoundRectangle2D.Float(3, 3, button.getWidth() - 7, button.getHeight() - 7, arc, arc));
+        paintRing(g2, button, button.getForeground());
         g2.dispose();
     }
 
@@ -536,6 +730,29 @@ public final class Theme {
         g2.dispose();
     }
 
+    /** 찜 하트 모양. (x, y) 에서 size 정사각형 안에 둥글고 통통한 하트를 그린다. */
+    public static Path2D heart(float x, float y, float size) {
+        float[][] p = {
+                {0.50f, 0.88f},
+                {0.50f, 0.88f, 0.06f, 0.62f, 0.06f, 0.35f},
+                {0.06f, 0.19f, 0.18f, 0.09f, 0.31f, 0.09f},
+                {0.40f, 0.09f, 0.47f, 0.14f, 0.50f, 0.22f},
+                {0.53f, 0.14f, 0.60f, 0.09f, 0.69f, 0.09f},
+                {0.82f, 0.09f, 0.94f, 0.19f, 0.94f, 0.35f},
+                {0.94f, 0.62f, 0.50f, 0.88f, 0.50f, 0.88f}};
+        Path2D path = new Path2D.Float();
+        path.moveTo(x + p[0][0] * size, y + p[0][1] * size);
+        for (int i = 1; i < p.length; i++) {
+            path.curveTo(x + p[i][0] * size, y + p[i][1] * size, x + p[i][2] * size, y + p[i][3] * size,
+                    x + p[i][4] * size, y + p[i][5] * size);
+        }
+        path.closePath();
+        return path;
+    }
+
+    /** 찜 하트 색 (찜했을 때). */
+    public static final Color WISHED = new Color(0xE0483E);
+
     /** 안티앨리어싱을 켠 Graphics 복사본. 다 쓰면 dispose 한다. */
     public static Graphics2D smooth(Graphics g) {
         Graphics2D g2 = (Graphics2D) g.create();
@@ -552,7 +769,7 @@ public final class Theme {
             boolean invalid = c instanceof JComponent jc && Boolean.TRUE.equals(jc.getClientProperty(INVALID));
             boolean focused = c.hasFocus();
             g2.setColor(invalid ? ERROR : focused ? PRIMARY : LINE);
-            g2.setStroke(new BasicStroke(invalid || focused ? 2f : 1.2f));
+            g2.setStroke(new BasicStroke(invalid || focused ? RING : 1f));
             g2.draw(new RoundRectangle2D.Float(x + 1, y + 1, width - 2, height - 2, ARC, ARC));
             g2.dispose();
         }

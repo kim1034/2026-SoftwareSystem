@@ -17,7 +17,7 @@ import java.awt.geom.RoundRectangle2D;
  * 그림 글자(이모지)는 PC 글꼴에 따라 네모로 나올 수 있어서 직접 그린다.
  */
 public final class MenuIcon implements Icon {
-    public enum Shape { CART, RECEIPT, PERSON, PERSON_PLUS, FAMILY, LOGOUT, GEAR, SEARCH }
+    public enum Shape { CART, RECEIPT, PERSON, PERSON_PLUS, FAMILY, LOGOUT, GEAR, SEARCH, ZOOM_IN }
 
     private final Shape shape;
     private final int size;
@@ -106,6 +106,12 @@ public final class MenuIcon implements Icon {
             case SEARCH -> {
                 g.draw(new Ellipse2D.Float(s * 0.12f, s * 0.12f, s * 0.56f, s * 0.56f));
                 g.draw(new Line2D.Float(s * 0.60f, s * 0.60f, s * 0.88f, s * 0.88f));
+            }
+            case ZOOM_IN -> { // 돋보기 안에 +
+                g.draw(new Ellipse2D.Float(s * 0.12f, s * 0.12f, s * 0.56f, s * 0.56f));
+                g.draw(new Line2D.Float(s * 0.60f, s * 0.60f, s * 0.88f, s * 0.88f));
+                g.draw(new Line2D.Float(s * 0.28f, s * 0.40f, s * 0.52f, s * 0.40f));
+                g.draw(new Line2D.Float(s * 0.40f, s * 0.28f, s * 0.40f, s * 0.52f));
             }
         }
         g.dispose();

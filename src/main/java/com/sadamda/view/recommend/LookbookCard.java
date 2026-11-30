@@ -1,5 +1,6 @@
 package com.sadamda.view.recommend;
 
+import com.sadamda.view.Theme;
 import com.sadamda.model.product.Product;
 import com.sadamda.model.recommend.Lookbook;
 import com.sadamda.view.product.ProductThumbnails;
@@ -48,13 +49,22 @@ class LookbookCard extends JPanel {
 
         add(picture(lookbook, products, SIDE), BorderLayout.NORTH);
 
-        JPanel texts = new JPanel(new GridLayout(0, 1, 0, 4));
+        // 꼬리표 → 제목 → 구성 상품 수 → 합계. 줄마다 높이가 달라 GridLayout 대신 위에서부터 쌓는다
+        JPanel texts = new JPanel();
+        texts.setLayout(new javax.swing.BoxLayout(texts, javax.swing.BoxLayout.Y_AXIS));
         texts.setOpaque(false);
-        texts.add(tags(lookbook));
-        texts.add(ShopUi.label("<html><div style='width:" + (SIDE - 10) + "px'>" + ShopUi.escape(lookbook.getTitle())
-                + "</div></html>", 1.1f, Font.BOLD, ShopUi.TEXT));
+        texts.setBorder(BorderFactory.createEmptyBorder(6, 2, 0, 2));
+        JComponent tagRow = tags(lookbook);
+        JLabel title = ShopUi.label("<html><div style='width:" + (SIDE - 14) + "px'>" + ShopUi.escape(lookbook.getTitle())
+                + "</div></html>", 1.1f, Font.BOLD, ShopUi.TEXT);
         int total = products.stream().mapToInt(Product::getPrice).sum();
-        texts.add(ShopUi.hint("구성 상품 " + products.size() + "개 · 합계 " + ShopUi.price(total)));
+        JLabel count = ShopUi.hint("구성 상품 " + products.size() + "개");
+        JLabel sum = ShopUi.label("합계 " + ShopUi.price(total), 1f, Font.BOLD, ShopUi.TEXT);
+        for (JComponent each : List.of(tagRow, title, count, sum)) {
+            each.setAlignmentX(LEFT_ALIGNMENT);
+            texts.add(each);
+            texts.add(javax.swing.Box.createVerticalStrut(each == tagRow ? 10 : each == title ? 8 : 2));
+        }
         add(texts, BorderLayout.CENTER);
 
         addMouseListener(new MouseAdapter() {
@@ -99,12 +109,21 @@ class LookbookCard extends JPanel {
 
     /** 상황·계절 표시 줄. */
     static JComponent tags(Lookbook lookbook) {
-        JPanel row = ShopUi.row(6);
-        if (lookbook.getOccasion() != null) {
-            row.add(tag(lookbook.getOccasion()));
-        }
-        if (lookbook.getSeason() != null) {
-            row.add(tag(lookbook.getSeason()));
+        // 왼쪽 끝을 제목과 맞추려고 간격은 꼬리표 사이에만 둔다
+        JPanel row = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 0, 0)) {
+            @Override
+            public java.awt.Dimension getMaximumSize() {
+                return new java.awt.Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        row.setOpaque(false);
+        for (String text : new String[]{lookbook.getOccasion(), lookbook.getSeason()}) {
+            if (text != null) {
+                if (row.getComponentCount() > 0) {
+                    row.add(javax.swing.Box.createHorizontalStrut(6));
+                }
+                row.add(tag(text));
+            }
         }
         return row;
     }
@@ -129,7 +148,7 @@ class LookbookCard extends JPanel {
             }
         };
         tag.setForeground(ShopUi.PRIMARY);
-        tag.setBorder(BorderFactory.createEmptyBorder(2, 10, 2, 10));
+        tag.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 10));
         return tag;
     }
 
@@ -176,9 +195,9 @@ class LookbookCard extends JPanel {
         RoundRectangle2D shape = new RoundRectangle2D.Float(1, 1, getWidth() - 3, getHeight() - 3, 20, 20);
         g2.setColor(ShopUi.CARD);
         g2.fill(shape);
-        boolean highlighted = hover || isFocusOwner();
+        boolean highlighted = hover || Theme.showFocus(this);
         g2.setColor(highlighted ? ShopUi.PRIMARY : ShopUi.LINE);
-        g2.setStroke(new BasicStroke(highlighted ? 2.5f : 1f));
+        g2.setStroke(new BasicStroke(highlighted ? Theme.RING : 1f));
         g2.draw(shape);
         g2.dispose();
     }

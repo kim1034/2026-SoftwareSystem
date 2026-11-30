@@ -161,7 +161,7 @@ public class ProductDetailPanel extends ScreenPanel {
 
     private void rebuild() {
         body.removeAll();
-        JButton back = Theme.linkButton("← 상품 목록으로");
+        JButton back = Theme.plainLink("← 상품 목록으로");
         back.addActionListener(e -> frame.navigate(ProductListPanel.NAME));
         JPanel backRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         backRow.setOpaque(false);
@@ -209,7 +209,7 @@ public class ProductDetailPanel extends ScreenPanel {
         if (sideBySide) {
             mainRow.add(gallery, c);
             c.insets = new Insets(0, 56, 0, 0);
-            c.fill = GridBagConstraints.HORIZONTAL;
+            c.fill = GridBagConstraints.BOTH; // 정보 칸 높이를 사진 높이에 맞춘다
             c.weightx = 1;
             mainRow.add(info, c);
         } else {
@@ -284,13 +284,27 @@ public class ProductDetailPanel extends ScreenPanel {
         Theme.addToCard(panel, quantityRow(), 4);
 
         // 찜·장바구니·바로 구매는 화면 아래 고정 줄에 있다 (createPurchaseBar). 여기에는 입어보기만.
-        JButton tryOn = Theme.filledButton("AI로 입어보기", Theme.OLIVE, Color.WHITE);
+        JButton tryOn = Theme.filledButton("AI로 입어보기", Theme.GOLD, Theme.TEXT);
         tryOn.addActionListener(e -> tryOn());
-        Theme.addToCard(panel, tryOn, 32);
         // 사담다 차별 기능: 고른 옷을 가족에게 "어때?" 물어보고, 가족이 대신 결제해 줄 수도 있다.
         JButton askFamily = Theme.secondaryButton("가족에게 물어보기");
         askFamily.addActionListener(e -> askFamily());
-        Theme.addToCard(panel, askFamily, 12);
+        // 두 버튼은 한 줄에 나란히, 정보 칸 맨 아래(왼쪽 사진 아래 끝과 같은 높이)에 붙인다
+        JPanel actionRow = new JPanel(new java.awt.GridLayout(1, 2, 10, 0));
+        actionRow.setOpaque(false);
+        actionRow.add(tryOn);
+        actionRow.add(askFamily);
+        GridBagConstraints filler = new GridBagConstraints();
+        filler.gridx = 0;
+        filler.gridy = GridBagConstraints.RELATIVE;
+        filler.weighty = 1;
+        filler.fill = GridBagConstraints.VERTICAL;
+        JPanel spring = new JPanel();
+        spring.setOpaque(false);
+        spring.setPreferredSize(new java.awt.Dimension(1, 24));
+        spring.setMinimumSize(new java.awt.Dimension(1, 24));
+        panel.add(spring, filler);
+        Theme.addToCard(panel, actionRow, 0);
         updateWishButton();
         return panel;
     }
@@ -766,8 +780,8 @@ public class ProductDetailPanel extends ScreenPanel {
             int y = (getHeight() - d) / 2;
             g2.setColor(getModel().isRollover() ? Theme.SECONDARY : Theme.CARD);
             g2.fillOval(x, y, d, d);
-            g2.setColor(isFocusOwner() ? Theme.TEXT : Theme.LINE);
-            g2.setStroke(new java.awt.BasicStroke(isFocusOwner() ? 2f : 1.4f));
+            g2.setColor(Theme.showFocus(this) ? Theme.TEXT : Theme.LINE);
+            g2.setStroke(new java.awt.BasicStroke(Theme.showFocus(this) ? Theme.RING : 1f));
             g2.drawOval(x, y, d, d);
             float s = d * 0.42f;
             float hx = (getWidth() - s) / 2f;
