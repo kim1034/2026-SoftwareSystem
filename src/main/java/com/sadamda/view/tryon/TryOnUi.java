@@ -499,7 +499,7 @@ final class TryOnUi {
         }
     }
 
-    /** "<", ">", "&" 를 HTML 글자로 바꾼다 (상품명을 HTML 라벨에 넣을 때). */
+    /** {@code <}, {@code >}, {@code &} 를 HTML 글자로 바꾼다 (상품명을 HTML 라벨에 넣을 때). */
     static String escape(String text) {
         return text == null ? "" : text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }

@@ -45,7 +45,9 @@ class CodiHelperDialog extends JDialog {
         super(owner, "코디 추천받기", ModalityType.APPLICATION_MODAL);
         this.recommend = recommend;
         this.spec = spec;
-        this.occasion = recommend.helperOccasions().contains(occasion) ? occasion : recommend.helperOccasions().get(0);
+        // occasion 이 null 이면(옷 입혀보기의 [코디 추천받기]) 첫 상황으로. List.of 의 contains 는 null 을 받지 않는다
+        this.occasion = occasion != null && recommend.helperOccasions().contains(occasion)
+                ? occasion : recommend.helperOccasions().get(0);
         this.season = recommend.currentSeason();
 
         JPanel top = new JPanel();
