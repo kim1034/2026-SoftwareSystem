@@ -64,7 +64,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * (인터넷이나 AI 이용 열쇠가 필요 없다. Gemini 연동은 이 PC 에 띄운 가짜 서버로 요청·응답 형식만 확인한다.)
  */
 public class DomainSelfCheck {
-    private static final int DEMO_PRODUCTS = 350;
+    private static final int DEMO_PRODUCTS = 499;
     private static int checks;
 
     public static void main(String[] args) throws Exception {
@@ -85,13 +85,13 @@ public class DomainSelfCheck {
     private static void products() {
         ProductService service = new ProductService();
         check(service.findAll().size() == DEMO_PRODUCTS, "데모 상품 " + DEMO_PRODUCTS + "개");
-        check(service.countByCategory(Category.BOTTOM) == 33, "하의 33개");
+        check(service.countByCategory(Category.BOTTOM) == 57, "하의 57개");
         check(service.findAll().stream().allMatch(p -> p.mainImageUrl() != null && !p.mainImageUrl().isBlank()),
                 "모든 상품에 사진이 있음");
         check(service.countByCategory(Category.SHOES) == 95, "신발 95개");
         check(service.countByCategory(Category.JEWELRY) == 100, "주얼리 100개");
         check(service.findByCategory(Category.TOP, 0).size() == ProductService.PAGE_SIZE, "UC-04 첫 쪽 8개");
-        check(service.findByCategory(Category.TOP, 4).size() == 2, "UC-04 다섯째 쪽 2개 (34개 중)");
+        check(service.findByCategory(Category.TOP, 7).size() == 6, "UC-04 여덟째 쪽 6개 (62개 중)");
         check(new ProductService(new java.util.ArrayList<>()).findByCategory(Category.DRESS, 0).isEmpty(),
                 "UC-04 2a 상품이 없는 카테고리는 빈 목록");
         check(service.findPopular(8).size() == 8, "UC-04 2a 인기 상품");
@@ -141,7 +141,7 @@ public class DomainSelfCheck {
         expectError(() -> service.findById(99999L), "UC-06 없는 상품");
 
         expectError(() -> service.save(new Product()), "UC-16 5a 필수 항목 누락");
-        int dresses = service.findByCategory(Category.DRESS, 0).size();
+        int dresses = service.countByCategory(Category.DRESS);
         Product created = new Product();
         created.setName("테스트 원피스");
         created.setCategory(Category.DRESS);
@@ -150,7 +150,7 @@ public class DomainSelfCheck {
         created.setImageUrls(List.of("https://example.com/a.jpg"));
         service.save(created);
         check(created.getId() == DEMO_PRODUCTS + 1L && created.getOptions().get(0).id() != null, "UC-16 등록 시 id 부여");
-        check(service.findByCategory(Category.DRESS, 0).size() == dresses + 1, "UC-16 등록한 상품이 목록에 반영");
+        check(service.countByCategory(Category.DRESS) == dresses + 1, "UC-16 등록한 상품이 목록에 반영");
 
         Long optionId = created.getOptions().get(0).id();
         check(!service.decreaseStock(created.getId(), optionId, 3), "UC-11 7a 재고보다 많이는 차감 불가");
@@ -167,8 +167,8 @@ public class DomainSelfCheck {
         service.setActiveOrderChecker(id -> id == created.getId());
         service.delete(created.getId());
         check(created.getStatus() == Product.Status.SUSPENDED, "UC-16 3a 주문이 있으면 판매 중지");
-        check(service.findByCategory(Category.DRESS, 0).size() == dresses
-                && !service.findByCategory(Category.DRESS, 0).contains(created), "판매 중지 상품은 목록에서 빠짐");
+        check(service.countByCategory(Category.DRESS) == dresses
+                && !service.findAllByCategory(Category.DRESS).contains(created), "판매 중지 상품은 목록에서 빠짐");
         service.setActiveOrderChecker(null);
         service.delete(created.getId());
         check(service.findAll().size() == DEMO_PRODUCTS, "UC-16 삭제");
@@ -849,8 +849,8 @@ public class DomainSelfCheck {
                         .allMatch(p -> DressUpSlot.slotFor(p) != null),
                 "세트가 아닌 모든 데모 상품을 입힐 칸이 있음 (원피스·아우터·양말·가방·스카프 포함)");
         List<Product> sets = productService.findAll().stream().filter(DressUpSlot::isSetProduct).toList();
-        check(sets.size() == 11 && sets.stream().allMatch(p -> DressUpSlot.slotFor(p) == null),
-                "세트 상품 11개는 옷 입혀보기에서 고를 수 없음");
+        check(sets.size() == 14 && sets.stream().allMatch(p -> DressUpSlot.slotFor(p) == null),
+                "세트 상품 14개는 옷 입혀보기에서 고를 수 없음");
         check(java.util.Arrays.stream(DressUpSlot.values())
                         .allMatch(slot -> new DressUpController(new Session(), new UnconnectedDressUpClient(), productService).productsFor(slot)
                                 .stream().noneMatch(DressUpSlot::isSetProduct)),
