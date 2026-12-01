@@ -163,9 +163,9 @@ public class CategoryBar extends JPanel {
                 g2.setColor(underline);
                 g2.fillRect(0, getHeight() - UNDERLINE, getWidth(), UNDERLINE);
             }
-            if (isFocusOwner()) { // 키보드 사용자를 위한 테두리
+            if (Theme.showFocus(this)) { // 키보드 사용자를 위한 테두리
                 g2.setColor(activeText);
-                g2.setStroke(new BasicStroke(2f));
+                g2.setStroke(new BasicStroke(Theme.RING));
                 g2.drawRect(1, 1, getWidth() - 3, getHeight() - UNDERLINE - 3);
             }
             g2.dispose();

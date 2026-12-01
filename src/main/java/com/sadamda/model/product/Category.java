@@ -20,6 +20,21 @@ public enum Category {
         return label;
     }
 
+    /** 쇼핑 화면의 카테고리 탭 순서. 양말은 스카프와 함께 [소품] 탭에 묶는다. */
+    public static java.util.List<Category> shopTabs() {
+        return java.util.List.of(TOP, BOTTOM, DRESS, OUTER, HAT, SHOES, BAG, JEWELRY, SCARF);
+    }
+
+    /** 이 상품이 들어가는 쇼핑 탭. 양말 → 소품(스카프 탭). */
+    public Category shopTab() {
+        return this == SOCKS ? SCARF : this;
+    }
+
+    /** 쇼핑 탭에 보이는 이름. 스카프 탭은 양말까지 묶어 "소품". */
+    public String shopLabel() {
+        return this == SCARF ? "소품" : label;
+    }
+
     /** 화면·데이터의 한글 이름으로 카테고리를 찾는다. 없으면 null. */
     public static Category fromLabel(String label) {
         for (Category category : values()) {

@@ -68,6 +68,7 @@ public final class Toast {
             link.setFont(base.deriveFont(Font.BOLD, base.getSize2D() + 1));
             link.setForeground(Color.WHITE);
             link.setContentAreaFilled(false);
+            link.setFocusPainted(false);
             link.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
             link.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             link.addActionListener(e -> {

@@ -104,7 +104,8 @@ public class TryOnPanel extends ScreenPanel {
     private final TagLabel stageTag = new TagLabel();
     private final JPanel photoButtons = new JPanel();
     /** 큰 그림 칸. 창이 작으면 다른 것보다 먼저 줄어든다 (Page). */
-    private final JButton zoomButton = TryOnUi.secondary("크게 보기");
+    private final JButton zoomButton = TryOnUi.iconButton(new com.sadamda.view.MenuIcon(
+            com.sadamda.view.MenuIcon.Shape.ZOOM_IN, 22, Theme.TEXT), "크게 보기");
     private final Stage stage = new Stage(characterView, stageTag, photoButtons, zoomButton);
     private final JButton changePhotoButton = TryOnUi.secondary("사진 바꾸기");
     private final JButton clearPhotoButton = TryOnUi.secondary("사진 지우기");
@@ -122,16 +123,16 @@ public class TryOnPanel extends ScreenPanel {
     private final JProgressBar progress = new JProgressBar();
     private final JPanel statusRow = new JPanel();
     private final JButton generateButton = Theme.primaryButton("입혀보기");
-    private final JButton retryButton = TryOnUi.secondary("다시 시도");
-    private final JButton undressButton = TryOnUi.secondary("모두 벗기");
-    private final JButton lockerButton = TryOnUi.secondary("보관함에 저장");
-    private final JButton openLockerButton = TryOnUi.secondary("내 보관함");
-    private final JButton downloadButton = TryOnUi.secondary("내 컴퓨터에 저장");
-    private final JButton cartButton = TryOnUi.secondary("장바구니 담기");
-    private final JButton settingsButton = TryOnUi.secondary("AI 연결 설정");
+    private final JButton retryButton = TryOnUi.tool("다시 시도");
+    private final JButton undressButton = TryOnUi.tool("모두 벗기");
+    private final JButton lockerButton = TryOnUi.tool("보관함에 저장");
+    private final JButton openLockerButton = TryOnUi.tool("내 보관함");
+    private final JButton downloadButton = TryOnUi.tool("내 컴퓨터에 저장");
+    private final JButton cartButton = TryOnUi.tool("장바구니 담기");
+    private final JButton settingsButton = TryOnUi.tool("AI 연결 설정");
     private final JButton helperButton = TryOnUi.compact(Theme.filledButton("어디 가세요? 코디 추천받기", Theme.BEIGE, Theme.TEXT));
-    private final JButton codiSaveButton = TryOnUi.secondary("코디북에 저장");
-    private final JButton codiBookButton = TryOnUi.secondary("내 코디북");
+    private final JButton codiSaveButton = TryOnUi.tool("코디북에 저장");
+    private final JButton codiBookButton = TryOnUi.tool("내 코디북");
 
     /** 고른 옷이 바뀔 때마다 1씩 는다. 그림이 지금 옷차림으로 그린 것인지 확인할 때 쓴다 (UC-19). */
     private int outfitVersion;
@@ -172,17 +173,22 @@ public class TryOnPanel extends ScreenPanel {
         middle.add(characterColumn(), BorderLayout.CENTER);
         middle.add(slotColumn(), BorderLayout.EAST);
 
+        JPanel actions = actions();
+        JPanel top = new JPanel(new BorderLayout(0, 12));
+        top.setOpaque(false);
+        top.add(styleBar(), BorderLayout.NORTH);
+        top.add(actions, BorderLayout.CENTER);
+
         Page page = new Page(stage);
-        page.setBorder(BorderFactory.createEmptyBorder(20, 48, 12, 48));
-        page.add(styleBar(), BorderLayout.NORTH);
+        page.setBorder(BorderFactory.createEmptyBorder(20, 48, 24, 48));
+        page.add(top, BorderLayout.NORTH);
         page.add(middle, BorderLayout.CENTER);
+        page.add(statusRow, BorderLayout.SOUTH);
 
         JScrollPane scroll = ModernScrollBar.apply(new JScrollPane(page));
         scroll.getVerticalScrollBar().setUnitIncrement(16);
         scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
         add(scroll, BorderLayout.CENTER);
-        JPanel actions = actions();
-        add(actions, BorderLayout.SOUTH); // 스크롤 밖: 창이 작아도 [입혀보기]와 결과 버튼이 늘 보인다
         // 줄 바꿈 배치(WrapLayout·Rows)는 바뀌기 전 폭으로 높이를 재서, 창을 키운 뒤 빈칸이 남는다. 폭이 바뀌면 한 번 더 잰다.
         addComponentListener(new java.awt.event.ComponentAdapter() {
             private int lastWidth = -1;
@@ -228,7 +234,6 @@ public class TryOnPanel extends ScreenPanel {
 
         JPanel bar = new JPanel(new BorderLayout());
         bar.setOpaque(false);
-        bar.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
         bar.add(choose, BorderLayout.CENTER);
         return bar;
     }
@@ -368,7 +373,7 @@ public class TryOnPanel extends ScreenPanel {
             suggestedTitle = null;
             refreshSlots();
             showBase();
-            setStatus("옷을 모두 벗겼습니다.");
+            setStatus(" ");
         });
         codiSaveButton.addActionListener(e -> saveToCodiBook());
         codiBookButton.addActionListener(e -> openCodiBook());
@@ -384,28 +389,22 @@ public class TryOnPanel extends ScreenPanel {
         statusRow.add(progress, BorderLayout.WEST);
         statusRow.add(total, BorderLayout.EAST);
 
-        // 버튼이 많아 창이 좁거나 글씨가 크면 다음 줄로 넘긴다
-        JPanel buttons = new JPanel(new WrapLayout(FlowLayout.LEFT, 12, 12));
-        buttons.setOpaque(false);
-        buttons.add(retryButton);
-        buttons.add(undressButton);
-        buttons.add(codiSaveButton);
-        buttons.add(codiBookButton);
-        buttons.add(lockerButton);
-        buttons.add(openLockerButton);
-        buttons.add(downloadButton);
-        buttons.add(cartButton);
-        buttons.add(settingsButton);
+        statusRow.setBorder(BorderFactory.createEmptyBorder(12, 4, 0, 4));
 
-        JPanel actions = new JPanel(new BorderLayout(0, 8));
-        actions.setOpaque(false);
-        actions.setOpaque(true);
-        actions.setBackground(Theme.CARD);
-        actions.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.LINE),
-                BorderFactory.createEmptyBorder(10, 48, 12, 48)));
-        actions.add(statusRow, BorderLayout.NORTH);
-        actions.add(buttons, BorderLayout.CENTER);
+        // 그림체 고르기 아래 한 줄 도구 막대: [다시 시도] [모두 벗기] | 코디북 | 보관함 | 저장·장바구니 | AI 설정
+        JPanel actions = TryOnUi.card(new WrapLayout(FlowLayout.CENTER, 2, 0), 4);
+        actions.add(retryButton);
+        actions.add(undressButton);
+        actions.add(TryOnUi.toolDivider());
+        actions.add(codiSaveButton);
+        actions.add(codiBookButton);
+        actions.add(TryOnUi.toolDivider());
+        actions.add(lockerButton);
+        actions.add(openLockerButton);
+        actions.add(TryOnUi.toolDivider());
+        actions.add(cartButton);
+        actions.add(TryOnUi.toolDivider());
+        actions.add(settingsButton);
         return actions;
     }
 
@@ -420,7 +419,7 @@ public class TryOnPanel extends ScreenPanel {
         photoMode = false;
         if (changed) {
             showBase();
-            setStatus("그림체를 바꿨습니다.");
+            setStatus(" ");
         }
     }
 
@@ -437,7 +436,7 @@ public class TryOnPanel extends ScreenPanel {
             photoMode = true;
             showBase();
         }
-        setStatus("입힐 옷과 배경을 골라 주세요.");
+        setStatus(" ");
     }
 
     /** 사진 올리기 창. 사진을 고르고 [이 사진으로 입어보기]를 누르면 true. */
@@ -456,7 +455,7 @@ public class TryOnPanel extends ScreenPanel {
     private void changePhoto() {
         if (!working && uploadPhoto()) {
             showBase();
-            setStatus("사진을 바꿨습니다.");
+            setStatus(" ");
         }
     }
 
@@ -470,7 +469,7 @@ public class TryOnPanel extends ScreenPanel {
         photoMode = false;
         styleChips.get(style).setSelected(true);
         showBase();
-        setStatus("올린 사진을 지웠습니다.");
+        setStatus(" ");
     }
 
     /** 입히기 전 모습: 캐릭터(신체 스펙 반영) 또는 올린 사진. 전에 만든 결과는 치운다. */
@@ -582,7 +581,7 @@ public class TryOnPanel extends ScreenPanel {
         updateChosen();
         updateScene();
         updateButtons();
-        setStatus(chosen == null ? "원래 배경을 씁니다." : "배경: " + chosen.name());
+        setStatus(" ");
     }
 
     private void openAllBackgrounds() {
@@ -617,7 +616,7 @@ public class TryOnPanel extends ScreenPanel {
         refreshSlots();
         if (!before.equals(outfit.products())) {
             outfitChanged();
-            setStatus(outfit.isEmpty() ? "입힐 옷을 골라 주세요." : "고른 아이템을 반영했습니다.");
+            setStatus(" ");
         }
     }
 
@@ -637,7 +636,7 @@ public class TryOnPanel extends ScreenPanel {
         List<DressUpSlot> removed = outfit.put(slot, product);
         outfitChanged();
         refreshSlots();
-        setStatus(slot.label() + " 칸에 넣었습니다." + takenOff(slot, removed));
+        setStatus(takenOff(slot, removed).isBlank() ? " " : takenOff(slot, removed).trim());
         return true;
     }
 
@@ -691,7 +690,7 @@ public class TryOnPanel extends ScreenPanel {
                 spec = changed;
                 showSpec();
                 showBase();
-                setStatus("신체 스펙을 반영했습니다.");
+                setStatus(" ");
             }
         }
     }
@@ -760,12 +759,13 @@ public class TryOnPanel extends ScreenPanel {
 
         working = true;
         retryButton.setVisible(false);
-        progress.setVisible(true);
-        String doing = !requestedPhotoMode ? "캐릭터에게 옷을 입히는 중입니다."
-                : requestedOutfit.isEmpty() ? "사진의 배경을 바꾸는 중입니다."
-                : requestedBackground == null ? "내 사진에 옷을 입히는 중입니다."
-                : "내 사진에 옷을 입히고 배경을 바꾸는 중입니다.";
-        setStatus(doing + " 잠시만 기다려 주세요 (최대 " + context.dressUp.dressUpTimeoutSeconds() + "초)");
+        String doing = !requestedPhotoMode ? "옷을 입히고 있어요"
+                : requestedOutfit.isEmpty() ? "배경을 바꾸고 있어요"
+                : requestedBackground == null ? "내 사진에 옷을 입히고 있어요"
+                : "옷을 입히고 배경을 바꾸고 있어요";
+        // 아래 글줄·막대 대신 그림 칸 가운데에 돌아가는 원과 짧은 안내를 띄운다
+        stage.loading.start(doing, "잠시만 기다려 주세요 · 최대 " + context.dressUp.dressUpTimeoutSeconds() + "초");
+        setStatus(" ");
         updateButtons();
 
         new SwingWorker<byte[], Void>() {
@@ -779,7 +779,7 @@ public class TryOnPanel extends ScreenPanel {
             @Override
             protected void done() {
                 working = false;
-                progress.setVisible(false);
+                stage.loading.stop();
                 try {
                     byte[] image = get();
                     BufferedImage decoded = RemoteImages.decode(image);
@@ -793,7 +793,7 @@ public class TryOnPanel extends ScreenPanel {
                     updateScene();
                     SwingUtilities.invokeLater(() -> openViewer()); // 결과는 바로 크게 보여준다
                     stageTag.setText(requestedPhotoMode ? "입혀 본 결과" : null);
-                    setStatus("다 입혔습니다.");
+                    setStatus(" ");
                 } catch (ExecutionException e) {
                     fail(e.getCause() instanceof DressUpException
                             ? e.getCause().getMessage() : "그림을 만드는 중에 문제가 생겼습니다.");
@@ -858,7 +858,7 @@ public class TryOnPanel extends ScreenPanel {
         if (context.dressUp.dressUpConnected()) {
             generate();
         } else {
-            setStatus("'" + chosen.title() + "'를 칸에 넣었습니다. 마음에 들면 [코디북에 저장]으로 모아 두세요.");
+            setStatus(" ");
         }
     }
 
@@ -878,7 +878,7 @@ public class TryOnPanel extends ScreenPanel {
                         JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
                 if (answer == 0) {
                     openedCodi = context.codiBook.overwrite(openedCodi.id(), style, spec, outfit, image);
-                    setStatus("'" + openedCodi.title() + "' 코디를 고친 내용으로 저장했습니다.");
+                    setStatus(" ");
                     return;
                 }
                 if (answer != 1) {
@@ -895,8 +895,7 @@ public class TryOnPanel extends ScreenPanel {
             }
             openedCodi = context.codiBook.save(title.toString(), style, spec, outfit, image);
             suggestedTitle = null;
-            setStatus("'" + openedCodi.title() + "'를 코디북에 저장했습니다."
-                    + (image == null ? " 그림은 캐릭터로 [입혀보기]를 한 뒤 다시 저장하면 함께 남습니다." : ""));
+            setStatus(" ");
         } catch (LoginRequiredException e) {
             JOptionPane.showMessageDialog(this, "코디북은 로그인한 뒤에 쓸 수 있습니다.");
         } catch (RuntimeException e) {
@@ -952,9 +951,7 @@ public class TryOnPanel extends ScreenPanel {
             updateScene();
             updateButtons();
         }
-        setStatus(opened.missing() > 0
-                ? "'" + opened.codi().title() + "' 코디를 열었습니다. 판매가 끝난 상품 " + opened.missing() + "개는 빼고 넣었습니다."
-                : "'" + opened.codi().title() + "' 코디를 열었습니다. 칸을 바꿔 새 코디를 만들어 보세요.");
+        setStatus(opened.missing() > 0 ? "판매가 끝난 상품 " + opened.missing() + "개는 빼고 넣었어요." : " ");
     }
 
     /** UC-09 9단계 [보관함에 저장] */
@@ -967,7 +964,7 @@ public class TryOnPanel extends ScreenPanel {
         try {
             Long productId = outfit.isEmpty() ? null : outfit.products().get(0).getId();
             context.tryOn.saveToLocker(productId, resultImage);
-            setStatus("보관함에 저장했습니다.");
+            setStatus(" ");
         } catch (RuntimeException e) {
             JOptionPane.showMessageDialog(this, "보관함에 저장하지 못했습니다.\n" + e.getMessage());
         }
@@ -998,7 +995,7 @@ public class TryOnPanel extends ScreenPanel {
             }
             try {
                 Files.write(file.toPath(), resultImage);
-                setStatus("저장했습니다: " + file.getName());
+                setStatus(" ");
             } catch (IOException e) {
                 JOptionPane.showMessageDialog(this, "파일을 저장하지 못했습니다.\n다른 위치를 골라 주세요.");
             }
@@ -1021,7 +1018,7 @@ public class TryOnPanel extends ScreenPanel {
         }
         try {
             context.cart.addAll(lines); // Controller 명세: 여러 상품은 addAll(List<OrderLine>)
-            setStatus(lines.size() + "개 상품을 장바구니에 담았습니다. 사이즈는 장바구니에서 바꿀 수 있습니다.");
+            setStatus(" ");
             // 상품 상세와 같은 방식: 상단 [장바구니 n]을 바로 고치고, 잠깐 뜨는 알림에 [장바구니 보기]
             frame.refreshCartBadge();
             Toast.show(this, "장바구니에 담았어요", "장바구니 보기", () -> frame.navigate(CartPanel.NAME));
@@ -1099,7 +1096,11 @@ public class TryOnPanel extends ScreenPanel {
             add(tag, JLayeredPane.PALETTE_LAYER);
             add(buttons, JLayeredPane.PALETTE_LAYER);
             add(zoom, JLayeredPane.PALETTE_LAYER);
+            add(loading, JLayeredPane.MODAL_LAYER);
         }
+
+        /** 그림을 만드는 동안 그림 칸 위에 덮는 안내. */
+        final LoadingOverlay loading = new LoadingOverlay();
 
         @Override
         public void doLayout() {
@@ -1112,6 +1113,7 @@ public class TryOnPanel extends ScreenPanel {
             buttons.setBounds(w - buttonsSize.width - 16, h - buttonsSize.height - 8, buttonsSize.width, buttonsSize.height);
             Dimension zoomSize = zoom.getPreferredSize();
             zoom.setBounds(w - zoomSize.width - 16, 16, zoomSize.width, zoomSize.height);
+            loading.setBounds(0, 0, w, h);
         }
 
         @Override
@@ -1199,8 +1201,8 @@ public class TryOnPanel extends ScreenPanel {
             g.setColor(getModel().isPressed() ? Theme.SECONDARY : Theme.CARD);
             g.fill(shape);
             boolean hover = getModel().isRollover() && isEnabled();
-            g.setColor(worn ? Theme.GOLD_BORDER : isFocusOwner() ? Theme.PRIMARY : hover ? Theme.HINT : Theme.LINE);
-            g.setStroke(new BasicStroke(worn ? 2.4f : isFocusOwner() ? 2f : 1.2f));
+            g.setColor(worn ? Theme.GOLD_BORDER : Theme.showFocus(this) ? Theme.PRIMARY : hover ? Theme.HINT : Theme.LINE);
+            g.setStroke(new BasicStroke(worn ? 2.4f : Theme.showFocus(this) ? Theme.RING : 1f));
             g.draw(shape);
 
             Font base = getFont();

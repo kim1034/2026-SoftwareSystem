@@ -36,6 +36,8 @@ public class MyInfoPanel extends ScreenPanel {
 
     private final JLabel nameLabel = Theme.label(" ", 1.6f, Font.BOLD, Theme.TEXT);
     private final JLabel emailLabel = Theme.label(" ", 1f, Font.PLAIN, Theme.HINT);
+    /** 보유 쿠폰 수 (옷장 출석으로 받은 무료배송 쿠폰). */
+    private final JLabel couponCount = Theme.label("0장", 1.5f, Font.BOLD, Theme.TEXT);
 
     private final JTextField phoneField = Theme.textField("예: 010-1234-5678");
     private final JTextField addressField = Theme.textField("예: 서울시 종로구 세종대로 1, 101동 101호");
@@ -60,8 +62,15 @@ public class MyInfoPanel extends ScreenPanel {
         addressField.setColumns(38);
 
         JPanel card = Theme.card();
-        Theme.addToCard(card, nameLabel, 0);
-        Theme.addToCard(card, emailLabel, 8);
+        JPanel who = new JPanel(new java.awt.BorderLayout(0, 8));
+        who.setOpaque(false);
+        who.add(nameLabel, java.awt.BorderLayout.NORTH);
+        who.add(emailLabel, java.awt.BorderLayout.CENTER);
+        JPanel header = new JPanel(new java.awt.BorderLayout(24, 0));
+        header.setOpaque(false);
+        header.add(who, java.awt.BorderLayout.CENTER);
+        header.add(couponBox(), java.awt.BorderLayout.EAST);
+        Theme.addToCard(card, header, 0);
         Theme.addToCard(card, summaryError, 16);
 
         Theme.addToCard(card, Theme.label("연락처와 배송지", 1.2f, Font.BOLD, Theme.TEXT), 16);
@@ -78,10 +87,10 @@ public class MyInfoPanel extends ScreenPanel {
         saveButton.addActionListener(e -> save());
         JButton revertButton = Theme.secondaryButton("되돌리기");
         revertButton.addActionListener(e -> load()); // 바꾼 내용을 버리고 저장된 값으로 되돌린다.
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0)); // 오른쪽 끝: [되돌리기] [저장하기]
         buttons.setOpaque(false);
-        buttons.add(saveButton);
         buttons.add(revertButton);
+        buttons.add(saveButton);
         Theme.addToCard(card, buttons, 40);
 
         setContent(Theme.centeredPage(card));
@@ -99,6 +108,28 @@ public class MyInfoPanel extends ScreenPanel {
         });
     }
 
+    /** 오른쪽 위 연한 골드 칸: "보유 쿠폰 n장". */
+    private JPanel couponBox() {
+        JPanel box = new JPanel(new java.awt.BorderLayout(0, 2)) {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                java.awt.Graphics2D g2 = Theme.smooth(g);
+                g2.setColor(Theme.PROMO_OLIVE);
+                g2.fill(new java.awt.geom.RoundRectangle2D.Float(0, 0, getWidth(), getHeight(), 18, 18));
+                g2.dispose();
+            }
+        };
+        box.setOpaque(false);
+        box.setBorder(javax.swing.BorderFactory.createEmptyBorder(12, 22, 12, 22));
+        JLabel title = Theme.label("보유 쿠폰", 0.9f, Font.BOLD, Theme.GOLD_TEXT);
+        title.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        couponCount.setHorizontalAlignment(javax.swing.SwingConstants.CENTER);
+        box.add(title, java.awt.BorderLayout.NORTH);
+        box.add(couponCount, java.awt.BorderLayout.CENTER);
+        box.setToolTipText("옷장 출석으로 받은 무료배송 쿠폰");
+        return box;
+    }
+
     /** 저장된 회원 정보로 화면을 채우고 오류 표시를 지운다. 로그인 전이면 로그인 화면으로 보낸다. */
     private void load() {
         Member member;
@@ -111,6 +142,9 @@ public class MyInfoPanel extends ScreenPanel {
 
         nameLabel.setText(member.getName() + " 님");
         emailLabel.setText(member.getEmail());
+        int coupons = context.order.freeShippingCoupons();
+        couponCount.setText(coupons + "장");
+        couponCount.getAccessibleContext().setAccessibleName("보유 쿠폰 " + coupons + "장");
         phoneField.setText(nullToEmpty(member.getPhone()));
         addressField.setText(nullToEmpty(member.getDefaultAddress()));
 

@@ -14,15 +14,15 @@ import java.util.prefs.Preferences;
  * 이 PC 에 저장하고, 회원이면 계정에도 저장한다 (UC-15 4단계, MainFrame.applyAccountFontSize).
  */
 public enum FontSize {
-    NORMAL("보통", 18), LARGE("크게", 22), XLARGE("아주 크게", 26);
+    NORMAL("보통", 16), LARGE("크게", 20), XLARGE("아주 크게", 24);
 
-    /** 본문 글씨 크기 범위(px). 18px 보다 작게는 줄이지 않는다 (NFR-01). */
-    public static final int MIN_PX = 18;
-    public static final int MAX_PX = 32;
+    /** 본문 글씨 크기 범위(px). "보통"은 일반 화면 표준인 16px. */
+    public static final int MIN_PX = 14;
+    public static final int MAX_PX = 30;
 
     private static final Preferences PREFS = Preferences.userNodeForPackage(FontSize.class);
     private static final String KEY = "fontSize";
-    private static final String PX_KEY = "fontPx";
+    private static final String PX_KEY = "fontPxStd"; // 보통을 16px 로 바꾸며 예전 저장값(18px 기준)은 읽지 않는다
 
     private final String label;
     private final int px;

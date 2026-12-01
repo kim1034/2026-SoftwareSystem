@@ -32,6 +32,7 @@ import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -49,15 +50,19 @@ import java.util.List;
 public class MainFrame extends JFrame {
     static {
         AppFonts.install(); // 원티드 산스. 메뉴 등 필드를 만들기 전에 글꼴부터 바꾼다
+        Theme.installDefaults(); // 얇은 스크롤 막대, 안내 창 모양, 포커스 테두리 규칙
     }
 
     private final AppContext context;
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
-    /**
-     * 상단 메뉴 줄의 글씨 크기. [글씨 크기]와 상관없이 "보통"(본문 18px) 기준으로 고정해, 글씨를 키워도 메뉴가 한 줄에 들어가게 한다.
-     */
+    /** 로고 크기의 기준. 로고만 [글씨 크기]와 상관없이 고정한다. */
     private static final float MENU_FONT_SIZE = FontSize.NORMAL.px();
+
+    /** 상단 메뉴 글씨 크기: 지금 [글씨 크기]의 본문 크기. 글씨를 키우면 메뉴도 함께 커진다. */
+    private static float menuSize() {
+        return UIManager.getFont("Button.font").getSize2D();
+    }
     private final JPanel menuBar = new JPanel(new BorderLayout());
 
     /** 화면 이름이 있는 메뉴. 지금 화면이면 표시한다. */
@@ -79,7 +84,7 @@ public class MainFrame extends JFrame {
             super.updateUI();
             setOpaque(false);
             setBorder(BorderFactory.createEmptyBorder(10, 0, 10, 0));
-            setFont(UIManager.getFont("TextField.font").deriveFont(Font.PLAIN, MENU_FONT_SIZE)); // 글씨 크기와 상관없이 고정
+            setFont(UIManager.getFont("TextField.font").deriveFont(Font.PLAIN, Math.min(20f, menuSize()))); // [글씨 크기]를 따른다
             setForeground(Theme.TEXT);
             setCaretColor(Theme.TEXT);
         }
@@ -99,6 +104,8 @@ public class MainFrame extends JFrame {
     };
 
     private String currentScreen;
+    /** 화면 메뉴 줄. 지금 화면 밑의 골드 밑줄이 옆으로 미끄러지며 옮겨 간다. */
+    private final TabStrip tabStrip = new TabStrip();
     /** 로그인 화면으로 오기 직전의 화면. 로그인 후 돌아갈 곳 (UC-02 4단계). */
     private String screenBeforeLogin;
 
@@ -138,7 +145,7 @@ public class MainFrame extends JFrame {
         add(content, BorderLayout.CENTER);
 
         setDefaultCloseOperation(EXIT_ON_CLOSE);
-        setSize(1280, 860);
+        setSize(1440, 900);
         setLocationRelativeTo(null);
         restoreKeptLogin();
         navigate(HomePanel.NAME);
@@ -256,35 +263,19 @@ public class MainFrame extends JFrame {
         menuBar.setBackground(Theme.CARD);
         menuBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE));
 
-        JPanel top = new JPanel(new BorderLayout(24, 0));
-        top.setOpaque(false);
-        top.setBorder(BorderFactory.createEmptyBorder(8, 32, 0, 24));
-        JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        left.setOpaque(false);
-        left.add(logo());
-
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
-        right.setOpaque(false);
-        right.add(screenMenu(familyMenu));
-        right.add(screenMenu(cartMenu));
-        right.add(screenMenu(new IconMenu("주문내역", OrderHistoryPanel.NAME, MenuIcon.Shape.RECEIPT)));
-        right.add(screenMenu(myInfoMenu));
-        right.add(screenMenu(loginMenu));
-        right.add(screenMenu(signUpMenu));
+        JPanel icons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        icons.setOpaque(false);
+        icons.add(screenMenu(familyMenu));
+        icons.add(screenMenu(cartMenu));
+        icons.add(screenMenu(new IconMenu("주문내역", OrderHistoryPanel.NAME, MenuIcon.Shape.RECEIPT)));
+        icons.add(screenMenu(myInfoMenu));
+        icons.add(screenMenu(loginMenu));
+        icons.add(screenMenu(signUpMenu));
         logoutMenu.addActionListener(e -> logout());
-        right.add(logoutMenu);
-        right.add(screenMenu(adminMenu));
+        icons.add(logoutMenu);
+        icons.add(screenMenu(adminMenu));
 
-        JPanel center = new JPanel(new java.awt.GridBagLayout());
-        center.setOpaque(false);
-        center.add(searchBox());
-
-        top.add(left, BorderLayout.WEST);
-        top.add(center, BorderLayout.CENTER);
-        top.add(right, BorderLayout.EAST);
-
-        JPanel tabs = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
-        tabs.setOpaque(false);
+        JPanel tabs = tabStrip;
         tabs.add(screenMenu(new TabMenu("홈", HomePanel.NAME)));
         tabs.add(screenMenu(new TabMenu("전체 상품", ProductListPanel.NAME)));
         tabs.add(screenMenu(new TabMenu("추천 룩북", LookbookPanel.NAME)));
@@ -294,53 +285,60 @@ public class MainFrame extends JFrame {
         FontSizeSlider fontButton = new FontSizeSlider(this::stepFontSize, FontSize::currentPx,
                 this::chooseFontSize, this::saveFontSize);
 
-        // 화면 메뉴는 창 가운데, [글씨 크기]는 오른쪽 끝
-        JPanel bottom = new JPanel(null) {
+        // 한 줄: 로고 · 화면 메뉴 ……… 검색창 · 아이콘 메뉴 · [글씨 크기]. 화면 메뉴는 줄 높이를 다 써서 밑줄이 맨 아래에 닿는다
+        JPanel row = new JPanel();
+        row.setLayout(new javax.swing.BoxLayout(row, javax.swing.BoxLayout.X_AXIS));
+        row.setOpaque(false);
+        row.setBorder(BorderFactory.createEmptyBorder(6, 32, 0, 24));
+        JButton logo = logo();
+        JPanel search = searchBox();
+        for (javax.swing.JComponent each : new javax.swing.JComponent[]{logo, tabs, search, icons, fontButton}) {
+            each.setAlignmentY(Component.CENTER_ALIGNMENT);
+        }
+        tabs.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        search.setMaximumSize(new Dimension(420, 44));
+        search.setMinimumSize(new Dimension(160, 44));
+        logo.setMinimumSize(logo.getPreferredSize());
+        logo.setMaximumSize(logo.getPreferredSize());
+        icons.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
+        fontButton.setMaximumSize(fontButton.getPreferredSize());
+        fontButton.setMinimumSize(fontButton.getPreferredSize()); // [글씨 크기]는 줄어들거나 밀려나지 않게
+        row.add(logo);
+        row.add(javax.swing.Box.createHorizontalStrut(24));
+        row.add(tabs);
+        row.add(javax.swing.Box.createHorizontalStrut(20));
+        row.add(javax.swing.Box.createHorizontalGlue());
+        row.add(search);
+        row.add(javax.swing.Box.createHorizontalStrut(20));
+        row.add(icons);
+        row.add(javax.swing.Box.createHorizontalStrut(12));
+        row.add(fontButton);
+        tabs.setPreferredSize(null);
+        JPanel holder = new JPanel(new BorderLayout()) {
             @Override
-            public void doLayout() {
-                Dimension t = tabs.getPreferredSize();
-                Dimension f = fontButton.getPreferredSize();
-                tabs.setBounds((getWidth() - t.width) / 2, 0, t.width, getHeight());
-                fontButton.setBounds(getWidth() - f.width - 32, (getHeight() - f.height) / 2, f.width, f.height);
-            }
-
-            @Override
-            public Dimension getPreferredSize() {
-                Dimension t = tabs.getPreferredSize();
-                return new Dimension(t.width + fontButton.getPreferredSize().width * 2 + 64, t.height);
+            public Dimension getPreferredSize() { // 로고·아이콘이 잘리지 않게 넉넉한 높이
+                Dimension d = super.getPreferredSize();
+                return new Dimension(d.width, Math.max(d.height, 84));
             }
         };
-        bottom.setOpaque(false);
-        bottom.add(tabs);
-        bottom.add(fontButton);
-
-        menuBar.add(top, BorderLayout.NORTH);
-        menuBar.add(bottom, BorderLayout.SOUTH);
+        holder.setOpaque(false);
+        holder.add(row, BorderLayout.CENTER);
+        menuBar.add(holder, BorderLayout.CENTER);
     }
 
-    /** 위 줄 가운데의 둥근 골드 테두리 검색창. Enter 나 돋보기 버튼으로 상품 목록 화면의 검색 결과를 연다 (UC-05). */
+    /** 위 줄 가운데 검색창: 밑줄 하나와 오른쪽 돋보기 버튼. Enter 나 돋보기로 상품 목록 화면의 검색 결과를 연다 (UC-05). */
     private JPanel searchBox() {
-        JButton icon = new JButton(new MenuIcon(MenuIcon.Shape.SEARCH, 20, Theme.TEXT)) {
+        JButton icon = new JButton(new MenuIcon(MenuIcon.Shape.SEARCH, 22, Theme.TEXT)) {
             @Override
             public void updateUI() {
                 setUI(new BasicButtonUI());
             }
-
-            @Override
-            protected void paintComponent(Graphics g) {
-                Graphics2D g2 = Theme.smooth(g);
-                g2.setColor(getModel().isRollover() ? Theme.GOLD_BORDER : Theme.GOLD);
-                int d = Math.min(getWidth(), getHeight()) - 6;
-                g2.fillOval((getWidth() - d) / 2, (getHeight() - d) / 2, d, d);
-                g2.dispose();
-                super.paintComponent(g);
-            }
         };
         icon.setContentAreaFilled(false);
         icon.setBorderPainted(false);
+        icon.setFocusPainted(false);
         icon.setFocusable(false);
-        icon.setRolloverEnabled(true);
-        icon.setPreferredSize(new Dimension(44, 44));
+        icon.setPreferredSize(new Dimension(40, 40));
         icon.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         icon.setToolTipText("검색");
         icon.getAccessibleContext().setAccessibleName("검색");
@@ -351,24 +349,21 @@ public class MainFrame extends JFrame {
         JPanel box = new JPanel(new BorderLayout(8, 0)) {
             @Override
             protected void paintComponent(Graphics g) {
-                Graphics2D g2 = Theme.smooth(g);
-                java.awt.geom.RoundRectangle2D pill = new java.awt.geom.RoundRectangle2D.Float(1, 1,
-                        getWidth() - 3, getHeight() - 3, getHeight() - 3, getHeight() - 3);
-                g2.setColor(Theme.CARD);
-                g2.fill(pill);
-                g2.setColor(Theme.GOLD_BORDER);
-                g2.setStroke(new java.awt.BasicStroke(searchField.hasFocus() ? 2.4f : 1.6f));
-                g2.draw(pill);
+                Graphics2D g2 = (Graphics2D) g.create();
+                boolean focused = searchField.hasFocus();
+                g2.setColor(focused ? Theme.TEXT : Theme.HINT);
+                int h = focused ? 2 : 1;
+                g2.fillRect(0, getHeight() - h, getWidth(), h);
                 g2.dispose();
             }
 
             @Override
             public Dimension getPreferredSize() {
-                return new Dimension(460, super.getPreferredSize().height);
+                return new Dimension(400, super.getPreferredSize().height);
             }
         };
         box.setOpaque(false);
-        box.setBorder(BorderFactory.createEmptyBorder(2, 24, 2, 4));
+        box.setBorder(BorderFactory.createEmptyBorder(0, 4, 2, 0));
         box.add(searchField, BorderLayout.CENTER);
         box.add(icon, BorderLayout.EAST);
         searchField.addFocusListener(new java.awt.event.FocusAdapter() {
@@ -437,9 +432,14 @@ public class MainFrame extends JFrame {
         signUpMenu.setVisible(!loggedIn);
         adminMenu.setVisible(context.session.isAdmin());
 
+        NavButton currentTab = null;
         for (NavButton item : screenMenus) {
             item.setCurrent(item.screenName.equals(currentScreen));
+            if (item instanceof TabMenu && item.current) {
+                currentTab = item;
+            }
         }
+        tabStrip.moveTo(currentTab);
         menuBar.revalidate();
         menuBar.repaint();
     }
@@ -491,7 +491,7 @@ public class MainFrame extends JFrame {
         JOptionPane.showMessageDialog(this, "로그아웃되었습니다."); // 조용히 끝나지 않도록 결과를 알린다
     }
 
-    /** [글씨 크기] 손잡이를 당기는 동안 1px 씩 바꾼다. 18px 밑으로, 32px 위로는 가지 않는다. */
+    /** [글씨 크기] 손잡이를 당기는 동안 1px 씩 바꾼다. 14px 밑으로, 30px 위로는 가지 않는다. */
     private void stepFontSize(int delta) {
         int current = FontSize.currentPx();
         int next = FontSize.clamp(current + delta);
@@ -544,25 +544,28 @@ public class MainFrame extends JFrame {
     private static final class TabMenu extends NavButton {
         TabMenu(String label, String screenName) {
             super(label, screenName);
-            setBorder(BorderFactory.createEmptyBorder(12, 14, 12, 14)); // 높이 48px 이상
+            setBorder(BorderFactory.createEmptyBorder(28, 10, 28, 10)); // 줄 높이를 채워 밑줄이 바닥에 닿게
         }
 
         @Override
         public void updateUI() {
             setUI(new BasicButtonUI());
             Font base = UIManager.getFont("Button.font");
-            setFont(base.deriveFont(current ? Font.BOLD : Font.PLAIN, MENU_FONT_SIZE + 1)); // [글씨 크기]와 상관없이 고정
+            // [글씨 크기]를 따르되, 한 줄 상단바에 다 들어가게 20px 까지만 키운다
+            setFont(base.deriveFont(current ? Font.BOLD : Font.PLAIN, Math.min(20f, menuSize() + 1)));
+        }
+
+    }
+
+    /** 화면 메뉴 줄. 지금 화면 메뉴 밑의 골드 밑줄이 옆으로 미끄러져 옮겨 간다. */
+    private static final class TabStrip extends UnderlinePanel {
+        TabStrip() {
+            super(new FlowLayout(FlowLayout.LEFT, 4, 0), Theme.GOLD_BORDER, 3, 10);
         }
 
         @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            if (current) {
-                Graphics2D g2 = (Graphics2D) g.create();
-                g2.setColor(Theme.GOLD_BORDER);
-                g2.fillRect(10, getHeight() - 3, getWidth() - 20, 3);
-                g2.dispose();
-            }
+        public Dimension getMinimumSize() {
+            return getPreferredSize();
         }
     }
 
@@ -583,7 +586,8 @@ public class MainFrame extends JFrame {
         public void updateUI() {
             setUI(new BasicButtonUI());
             Font base = UIManager.getFont("Button.font");
-            setFont(base.deriveFont(current ? Font.BOLD : Font.PLAIN, MENU_FONT_SIZE - 3)); // 16px 고정
+            // 아이콘 아래 작은 이름: 본문보다 2px 작게, 한 줄에 다 들어가게 14px 까지만
+            setFont(base.deriveFont(current ? Font.BOLD : Font.PLAIN, Math.min(14f, menuSize() - 2)));
         }
 
         void setBadge(int count) {
@@ -597,7 +601,7 @@ public class MainFrame extends JFrame {
             if (badge > 0) {
                 Graphics2D g2 = Theme.smooth(g);
                 String text = badge > 99 ? "99+" : String.valueOf(badge);
-                g2.setFont(getFont().deriveFont(Font.BOLD, MENU_FONT_SIZE - 5));
+                g2.setFont(getFont().deriveFont(Font.BOLD, menuSize() - 5));
                 java.awt.FontMetrics fm = g2.getFontMetrics();
                 int h = fm.getHeight() + 2;
                 int w = Math.max(h, fm.stringWidth(text) + 10);

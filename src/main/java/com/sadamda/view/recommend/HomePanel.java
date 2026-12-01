@@ -59,15 +59,14 @@ public class HomePanel extends ScreenPanel {
     private static final int LOOKBOOK_PREVIEW = 3;
     private static final int NEWEST_PREVIEW = 8;
     /** 홈 카테고리 칸에 보여 주는 분류. */
-    private static final List<Category> TILE_CATEGORIES = List.of(Category.TOP, Category.BOTTOM, Category.DRESS,
-            Category.OUTER, Category.HAT, Category.SHOES, Category.BAG, Category.SCARF, Category.JEWELRY, Category.SOCKS);
+    private static final List<Category> TILE_CATEGORIES = Category.shopTabs(); // 스카프·양말은 [소품] 한 칸
     /** 베스트 분류 알약. 유행 아이템에 있는 분류만 보인다. */
     private static final List<Category> BEST_FILTERS = List.of(Category.TOP, Category.OUTER, Category.BOTTOM,
             Category.DRESS, Category.BAG, Category.SCARF, Category.SHOES, Category.HAT);
 
     private final JPanel sections = new JPanel();
     private final JPanel categoryRow = new JPanel(new GridLayout(1, TILE_CATEGORIES.size(), 12, 0));
-    private final JPanel bestFilters = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+    private final JPanel bestFilters = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
     private final JPanel bestGrid = cardGrid();
     private final JButton bestMore = textLink("베스트 더 보기");
     private final JPanel forMe = new JPanel(new BorderLayout(0, 12));
@@ -76,6 +75,9 @@ public class HomePanel extends ScreenPanel {
     private final AttendanceRow attendanceRow;
     private final JPanel lookbookRow = new JPanel(new GridLayout(1, LOOKBOOK_PREVIEW, 16, 0));
     private final JPanel newestGrid = cardGrid();
+    private final JPanel occasionPills = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+    private final JPanel occasionBody = new JPanel(new BorderLayout(28, 0));
+    private String occasion;
     private final WishActions wish;
     private Category bestCategory;
     private boolean bestExpanded;
@@ -97,23 +99,28 @@ public class HomePanel extends ScreenPanel {
     private JComponent build() {
         sections.setLayout(new BoxLayout(sections, BoxLayout.Y_AXIS));
         sections.setBackground(ShopUi.CARD);
-        sections.setBorder(BorderFactory.createEmptyBorder(0, 0, 56, 0));
+        sections.setBorder(BorderFactory.createEmptyBorder(0, 0, 96, 0));
 
         full(hero());
 
         categoryRow.setOpaque(false);
         categoryRow.getAccessibleContext().setAccessibleName("카테고리로 찾기");
         inner(categoryRow, 28);
-        inner(promoRow(), 32);
-        inner(occasionRow(), 12);
+        inner(promoRow(), 40);
+
+        // UC-20: 상황별 코디 추천 코너. 상황 알약을 고르면 그 자리에 어울리는 한 벌을 보여 준다
+        inner(occasionHeader(), 96);
+        occasionPills.setOpaque(false);
+        inner(occasionPills, 16);
+        occasionBody.setOpaque(false);
+        inner(occasionBody, 20);
 
         // UC-21: 매일 들어올 이유. 바로가기 카드 바로 아래에 두어 켜자마자 보이게 한다
-        inner(Theme.label("옷장 출석", 1.45f, Font.BOLD, Theme.TEXT), 48);
+        inner(Theme.label("옷장 출석", 1.45f, Font.BOLD, Theme.TEXT), 96);
         inner(attendanceRow, 16);
 
         JLabel bestTitle = Theme.label("지금 뜨는 베스트", 1.45f, Font.BOLD, Theme.TEXT);
-        bestTitle.setHorizontalAlignment(SwingConstants.CENTER);
-        inner(bestTitle, 56);
+        inner(bestTitle, 96); // 모든 섹션 제목은 왼쪽 정렬로 통일
         bestFilters.setOpaque(false);
         inner(bestFilters, 16);
         inner(bestGrid, 24);
@@ -127,42 +134,109 @@ public class HomePanel extends ScreenPanel {
         inner(moreRow, 8);
 
         forMe.setOpaque(false);
-        inner(forMe, 40);
+        inner(forMe, 96);
 
-        inner(Theme.label("이달의 추천 코디", 1.45f, Font.BOLD, Theme.TEXT), 48);
+        inner(Theme.label("이달의 추천 코디", 1.45f, Font.BOLD, Theme.TEXT), 96);
         lookbookBanner.setOpaque(false);
         full(lookbookBanner, 16);
         lookbookRow.setOpaque(false);
         inner(lookbookRow, 24);
 
-        inner(Theme.label("새로 들어온 상품", 1.45f, Font.BOLD, Theme.TEXT), 56);
+        inner(Theme.label("새로 들어온 상품", 1.45f, Font.BOLD, Theme.TEXT), 96);
         inner(newestGrid, 16);
         scroll = ShopUi.verticalScroll(sections, ShopUi.CARD);
         return scroll;
     }
 
-    /**
-     * UC-20 1단계: "어디 가세요?" 상황 버튼. 누르면 옷 입혀보기로 가서 그 상황의 코디 추천 창을 연다.
-     * 메뉴를 늘리지 않고 홈에서 한 번에 들어가게 했다 (NFR-03 메뉴 깊이 2단계).
-     */
-    private JComponent occasionRow() {
-        JPanel row = new JPanel(new com.sadamda.view.WrapLayout(FlowLayout.LEFT, 10, 8));
-        row.setOpaque(false);
-        row.add(Theme.label("어디 가세요?", 1.1f, Font.BOLD, Theme.TEXT));
-        for (String occasion : context.recommend.helperOccasions()) {
-            JButton button = Theme.secondaryButton(occasion);
-            button.setBorder(BorderFactory.createEmptyBorder(12, 24, 12, 24));
-            button.addActionListener(e -> {
-                frame.navigate(TryOnPanel.NAME);
-                TryOnPanel tryOn = ShopUi.findScreen(frame, TryOnPanel.class);
-                if (tryOn != null) {
-                    // 화면이 바뀐 뒤에 창을 띄워야 뒤에 옷 입혀보기 화면이 보인다
-                    javax.swing.SwingUtilities.invokeLater(() -> tryOn.openHelper(occasion));
-                }
-            });
-            row.add(button);
+    /** 상황별 코디 코너 제목. */
+    private JComponent occasionHeader() {
+        return Theme.label("상황별 코디 추천", 1.45f, Font.BOLD, Theme.TEXT);
+    }
+
+    /** 상황 알약 (결혼식·행사, 모임·식사 …). 처음에는 첫 상황을 고른다. */
+    private void renderOccasionPills() {
+        occasionPills.removeAll();
+        List<String> occasions = context.recommend.helperOccasions();
+        if (occasion == null || !occasions.contains(occasion)) {
+            occasion = occasions.isEmpty() ? null : occasions.get(0);
         }
-        return row;
+        ButtonGroup group = new ButtonGroup();
+        for (String each : occasions) {
+            JToggleButton pill = HomeParts.goldPill(each);
+            pill.setSelected(each.equals(occasion));
+            pill.addActionListener(e -> {
+                occasion = each;
+                renderOccasion();
+                sections.revalidate();
+                sections.repaint();
+            });
+            group.add(pill);
+            occasionPills.add(pill);
+        }
+    }
+
+    /**
+     * 고른 상황의 추천 한 벌: 왼쪽에 코디 이름·고른 이유·합계와 [AI로 입혀보기], 오른쪽에 구성 상품 카드.
+     * 회원이면 등록한 체형·연령대에 맞춰 고른다.
+     */
+    private void renderOccasion() {
+        occasionBody.removeAll();
+        if (occasion == null) {
+            return;
+        }
+        String bodyType = null;
+        String ageGroup = null;
+        if (context.session.isLoggedIn() && context.member.myInfo().getBodyProfile() != null) {
+            bodyType = context.member.myInfo().getBodyProfile().bodyType();
+            ageGroup = context.member.myInfo().getBodyProfile().ageGroup();
+        }
+        List<com.sadamda.model.recommend.OutfitSuggestion> outfits;
+        try {
+            outfits = context.recommend.suggestOutfits(occasion, context.recommend.currentSeason(), bodyType, ageGroup);
+        } catch (RuntimeException e) {
+            outfits = List.of();
+        }
+        if (outfits.isEmpty()) {
+            occasionBody.add(Theme.label("지금은 추천할 코디가 없어요.", 1f, Font.PLAIN, Theme.HINT), BorderLayout.NORTH);
+            return;
+        }
+        com.sadamda.model.recommend.OutfitSuggestion outfit = outfits.get(0);
+
+        JPanel info = new JPanel();
+        info.setLayout(new BoxLayout(info, BoxLayout.Y_AXIS));
+        info.setOpaque(false);
+        info.setPreferredSize(new Dimension(260, 10));
+        JLabel title = Theme.label("<html>" + outfit.title() + "</html>", 1.3f, Font.BOLD, Theme.TEXT);
+        JLabel reason = Theme.label("<html>" + outfit.reason() + "</html>", 0.95f, Font.PLAIN, Theme.HINT);
+        JLabel price = Theme.label("합계 " + String.format("%,d원", outfit.totalPrice()), 1.1f, Font.BOLD, Theme.TEXT);
+        JButton tryOn = Theme.filledButton("AI로 입혀보기", Theme.GOLD, Theme.TEXT);
+        tryOn.addActionListener(e -> openHelper(occasion));
+        for (JComponent each : List.of(title, reason, price, tryOn)) {
+            each.setAlignmentX(Component.LEFT_ALIGNMENT);
+        }
+        info.add(javax.swing.Box.createVerticalStrut(8));
+        info.add(title);
+        info.add(javax.swing.Box.createVerticalStrut(8));
+        info.add(reason);
+        info.add(javax.swing.Box.createVerticalStrut(16));
+        info.add(price);
+        info.add(javax.swing.Box.createVerticalStrut(20));
+        info.add(tryOn);
+
+        JPanel grid = cardGrid();
+        fillCards(grid, outfit.products().stream().limit(CARD_COLUMNS).toList(), false);
+        occasionBody.add(info, BorderLayout.WEST);
+        occasionBody.add(grid, BorderLayout.CENTER);
+    }
+
+    /** 옷 입혀보기로 가서 그 상황의 코디 추천 창을 연다. */
+    private void openHelper(String occasion) {
+        frame.navigate(TryOnPanel.NAME);
+        TryOnPanel tryOn = ShopUi.findScreen(frame, TryOnPanel.class);
+        if (tryOn != null) {
+            // 화면이 바뀐 뒤에 창을 띄워야 뒤에 옷 입혀보기 화면이 보인다
+            javax.swing.SwingUtilities.invokeLater(() -> tryOn.openHelper(occasion));
+        }
     }
 
     /** 맨 위로 올린다. 홈에서 상단의 [사담다] 로고를 다시 누를 때 쓴다. */
@@ -170,13 +244,31 @@ public class HomePanel extends ScreenPanel {
         scroll.getViewport().setViewPosition(new Point(0, 0));
     }
 
-    /** 맨 위 큰 배너: 시즌 꼬리표, 큰 제목, [컬렉션 보기] → 전체 상품. */
+    /** 맨 위 큰 배너: 시즌 글자, 세리프 큰 제목, 밑줄 글자 [컬렉션 보기 →] → 전체 상품. */
     private JComponent hero() {
-        JButton collection = Theme.primaryButton("컬렉션 보기");
+        JButton collection = Theme.linkButton("컬렉션 보기  →");
+        collection.setRequestFocusEnabled(false);
+        collection.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
         collection.addActionListener(e -> frame.navigate(ProductListPanel.NAME));
-        JPanel text = HomeParts.stack(HomeParts.goldTag("2026 F/W"), Theme.label("사담다 클래식 컬렉션", 2.2f, Font.BOLD, Theme.TEXT),
-                collection);
-        return new HomeParts.Banner("hero.jpg", Theme.SOFT, 340, 0.85, text);
+        JLabel season = new JLabel("2026 F/W  COLLECTION") {
+            @Override
+            public void updateUI() {
+                super.updateUI();
+                setFont(HomeParts.font(0.85f, Font.BOLD));
+            }
+        };
+        season.setForeground(Theme.GOLD_TEXT);
+        JLabel title = new JLabel("사담다 클래식 컬렉션") {
+            @Override
+            public void updateUI() {
+                super.updateUI();
+                float base = javax.swing.UIManager.getFont("Label.font").getSize2D();
+                setFont(com.sadamda.view.AppFonts.serif(Font.BOLD, base * 2.5f));
+            }
+        };
+        title.setForeground(Theme.TEXT);
+        JPanel text = HomeParts.stack(season, title, collection);
+        return new HomeParts.Banner("hero.jpg", Theme.SOFT, 340, 0.85, text).wholePicture();
     }
 
     /** 체형 맞춤 추천 · AI 옷 입혀보기 바로가기 카드 두 장. */
@@ -254,6 +346,8 @@ public class HomePanel extends ScreenPanel {
     private void refresh() {
         attendanceRow.refresh();
         renderCategories();
+        renderOccasionPills();
+        renderOccasion();
         renderBestFilters();
         renderBest();
         renderForMe();
@@ -272,7 +366,7 @@ public class HomePanel extends ScreenPanel {
             if (context.product.listByCategory(category, 0).isEmpty()) {
                 continue;
             }
-            HomeParts.CategoryTile tile = new HomeParts.CategoryTile(category.label(),
+            HomeParts.CategoryTile tile = new HomeParts.CategoryTile(category.shopLabel(),
                     "category_" + category.name().toLowerCase(java.util.Locale.ROOT) + ".png");
             tile.addActionListener(e -> openCategory(category));
             categoryRow.add(tile);

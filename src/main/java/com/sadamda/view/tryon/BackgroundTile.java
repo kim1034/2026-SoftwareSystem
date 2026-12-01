@@ -122,9 +122,9 @@ class BackgroundTile extends JButton {
             g.setColor(Theme.PRIMARY);
             g.fill(new Ellipse2D.Float(bx, by, badge, badge));
             TryOnUi.drawCheck(g, bx + badge * 0.18f, by + badge * 0.16f, badge * 0.64f, Color.WHITE, Math.max(2f, badge / 9f));
-        } else if (isFocusOwner()) {
+        } else if (Theme.showFocus(this)) {
             g.setColor(Theme.PRIMARY);
-            g.setStroke(new BasicStroke(2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[]{5f, 4f}, 0f));
+            g.setStroke(new BasicStroke(Theme.RING, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1f, new float[]{5f, 4f}, 0f));
             g.draw(new RoundRectangle2D.Float(2, 2, w - 4, h - 4, ARC + 4, ARC + 4));
         }
         if (getModel().isPressed()) {

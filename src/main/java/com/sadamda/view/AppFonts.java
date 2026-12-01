@@ -50,6 +50,27 @@ public final class AppFonts {
         }
     }
 
+    /** 제목용 세리프(명조) 글꼴 후보. PC 에 있는 첫 글꼴을 쓴다. Windows 에는 바탕이 늘 있다. */
+    private static final String[] SERIF_FAMILIES = {"Noto Serif KR", "Nanum Myeongjo", "나눔명조", "AppleMyungjo",
+            "Batang", "바탕"};
+    private static String serifFamily;
+
+    /** 배너 제목 등에 쓰는 세리프 글꼴. 후보가 하나도 없으면 Java 기본 세리프. */
+    public static synchronized Font serif(int style, float size) {
+        if (serifFamily == null) {
+            List<String> available = Arrays.asList(
+                    GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
+            serifFamily = Font.SERIF;
+            for (String family : SERIF_FAMILIES) {
+                if (available.contains(family)) {
+                    serifFamily = family;
+                    break;
+                }
+            }
+        }
+        return new Font(serifFamily, style, Math.round(size)).deriveFont(size);
+    }
+
     /** 앱에 넣어 둔 글꼴 파일을 등록하고 그 이름을 돌려준다. 하나도 없으면 null. */
     private static String registerBundled() {
         GraphicsEnvironment environment = GraphicsEnvironment.getLocalGraphicsEnvironment();

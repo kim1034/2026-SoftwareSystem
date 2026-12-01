@@ -233,9 +233,9 @@ public class ShopProductCard extends JPanel {
         RoundRectangle2D shape = new RoundRectangle2D.Float(1, 1, getWidth() - 3, getHeight() - 3, 20, 20);
         g2.setColor(ShopUi.CARD);
         g2.fill(shape);
-        boolean highlighted = hover || isFocusOwner();
+        boolean highlighted = hover || Theme.showFocus(this);
         g2.setColor(highlighted ? ShopUi.PRIMARY : ShopUi.LINE);
-        g2.setStroke(new BasicStroke(highlighted ? 2.5f : 1f));
+        g2.setStroke(new BasicStroke(highlighted ? Theme.RING : 1f));
         g2.draw(shape);
         g2.dispose();
     }

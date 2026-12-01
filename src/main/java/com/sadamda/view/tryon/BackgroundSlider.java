@@ -246,9 +246,9 @@ class BackgroundSlider extends JPanel {
             g.setColor(isEnabled() ? Theme.PRIMARY : Theme.LINE);
             g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(chevron);
-            if (isFocusOwner()) {
+            if (Theme.showFocus(this)) {
                 g.setColor(Theme.PRIMARY);
-                g.setStroke(new BasicStroke(2f));
+                g.setStroke(new BasicStroke(Theme.RING));
                 g.draw(new Ellipse2D.Float(3, 3, SIZE - 6, SIZE - 6));
             }
             g.dispose();
