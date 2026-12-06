@@ -402,6 +402,7 @@ public class TryOnPanel extends ScreenPanel {
         actions.add(lockerButton);
         actions.add(openLockerButton);
         actions.add(TryOnUi.toolDivider());
+        actions.add(downloadButton);
         actions.add(cartButton);
         actions.add(TryOnUi.toolDivider());
         actions.add(settingsButton);

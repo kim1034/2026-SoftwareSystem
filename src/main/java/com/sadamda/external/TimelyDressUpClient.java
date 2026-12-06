@@ -24,16 +24,21 @@ import java.util.regex.Pattern;
  * 2. POST {api}/built-in-tool-node/edit_image/invoke
  *         {"args":{"prompt":…, "aspectRatio":"portrait", "referenceImageUrls":[기본 캐릭터, 상품 사진… (data URL)]}}
  *    → 결과는 그림 파일 이름("file-server:p_OPENAI_IMAGE_….png")만 온다.
- * 3. GET  {file}/files/by/name/{파일 이름}/get-url (Authorization: Bearer JWT) → downloadUrl (1시간 동안 쓸 수 있는 주소)
- * 4. downloadUrl 에서 그림을 내려받는다.
+ * 3. POST {api}/built-in-tool-node/execute_python_code/invoke
+ *         {"args":{"fileUrls":["file-server:…"], "pythonCode":…}}
+ *    → 타임리 서버 안의 파이썬 실행 도구가 그림 파일을 받아 JPEG 로 바꾸고 base64 글자로 찍어 돌려준다.
+ *    2026-12 부터 파일 서버(get-url, /api/download-file)가 연동 키 토큰을 거부(403)해서 이렇게 꺼낸다.
+ *    execute_python_code 의 공식 설명에 "file-server 키를 fileUrls 에 그대로 넘기면 된다"고 적혀 있다. 한 번에 약 0.03 크레딧.
+ * 4. 3번이 안 되면 예전 방식: GET {file}/files/by/name/{파일 이름}/get-url → downloadUrl 에서 내려받는다.
  *
- * 3번은 타임리 웹 화면이 그림을 보여줄 때 쓰는 주소다. 공개 문서에는 없어서 타임리가 바꾸면 이 부분을 고쳐야 한다.
  * 외부 라이브러리 없이 java.net.http 만 쓴다.
  */
 public class TimelyDressUpClient implements DressUpImageClient {
     public static final String API_BASE = "https://hello.timelyai.io/api/v2/chat";
     public static final String FILE_BASE = "https://timelyai.io/proxy/api/file/timely-file-khdgj";
     private static final String TOOL = "edit_image";
+    private static final String PYTHON_TOOL = "execute_python_code";
+    private static final Pattern BASE64_OUTPUT = Pattern.compile("B64START([A-Za-z0-9+/=\\\\]+)B64END");
 
     private static final Pattern TOKEN = Pattern.compile("\"access_?[tT]oken\"\\s*:\\s*\"([^\"]+)\"");
     private static final Pattern FILE_REF = Pattern.compile("file-server:([A-Za-z0-9_.\\-]+)");
@@ -75,10 +80,11 @@ public class TimelyDressUpClient implements DressUpImageClient {
 
     @Override
     public byte[] dressUp(Request request) throws DressUpException {
-        String body = invoke(editBody(request.prompt(), request.images()));
+        String body = invoke(TOOL, editBody(request.prompt(), request.images()));
         Matcher ref = FILE_REF.matcher(body);
         if (ref.find()) {
-            return download(downloadUrl(ref.group(1)));
+            byte[] image = throughPython(ref.group(1));
+            return image != null ? image : download(downloadUrl(ref.group(1)));
         }
         Matcher url = OUTPUT_URL.matcher(body);
         if (url.find()) {
@@ -103,9 +109,43 @@ public class TimelyDressUpClient implements DressUpImageClient {
         return json.toString();
     }
 
+    /**
+     * 타임리 서버 안의 파이썬 실행 도구로 그림 파일을 꺼낸다. 흰 바탕 JPEG 로 바꿔 base64 글자로 받는다.
+     * 못 꺼내면 null (예전 내려받기 방식으로 한 번 더 해 본다).
+     */
+    private byte[] throughPython(String fileName) {
+        try {
+            String body = invoke(PYTHON_TOOL, pythonBody(fileName));
+            Matcher data = BASE64_OUTPUT.matcher(body);
+            if (data.find()) {
+                byte[] image = Base64.getDecoder().decode(data.group(1).replace("\\", ""));
+                if (RemoteImages.decode(image) != null) {
+                    return image;
+                }
+            }
+        } catch (DressUpException | IllegalArgumentException e) {
+            // 아래 예전 방식으로 넘어간다
+        }
+        return null;
+    }
+
+    static String pythonBody(String fileName) {
+        // fileName 은 FILE_REF 로 걸러 영문·숫자·_.- 만 들어 있다
+        String code = "import base64,io\n"
+                + "from PIL import Image\n"
+                + "im=Image.open('/mnt/data/" + fileName + "').convert('RGBA')\n"
+                + "bg=Image.new('RGB',im.size,(255,255,255))\n"
+                + "bg.paste(im,mask=im.split()[3])\n"
+                + "b=io.BytesIO()\n"
+                + "bg.save(b,'JPEG',quality=92)\n"
+                + "print('B64START'+base64.b64encode(b.getvalue()).decode()+'B64END')\n";
+        return "{\"args\":{\"fileUrls\":[\"file-server:" + fileName + "\"],\"pythonCode\":\""
+                + GeminiDressUpClient.escape(code) + "\"}}";
+    }
+
     /** 도구를 부른다. 받아 둔 토큰이 만료됐으면(401) 한 번 새로 받아 다시 부른다. */
-    private String invoke(String json) throws DressUpException {
-        URI uri = URI.create(apiBase + "/built-in-tool-node/" + TOOL + "/invoke");
+    private String invoke(String tool, String json) throws DressUpException {
+        URI uri = URI.create(apiBase + "/built-in-tool-node/" + tool + "/invoke");
         for (int attempt = 0; ; attempt++) {
             HttpRequest request = HttpRequest.newBuilder(uri)
                     .timeout(Duration.ofSeconds(timeoutSeconds))
