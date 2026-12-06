@@ -604,6 +604,9 @@ public class DomainSelfCheck {
         AtomicReference<String> auth = new AtomicReference<>();
         AtomicReference<String> type = new AtomicReference<>();
         AtomicReference<String> body = new AtomicReference<>();
+        AtomicReference<String> pythonBody = new AtomicReference<>();
+        int[] pythonCalls = {0};
+        boolean[] pythonFails = {false};
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         String[] base = new String[1];
         server.createContext("/v1/images/", exchange -> {
@@ -652,14 +655,28 @@ public class DomainSelfCheck {
             exchange.close();
         });
         server.createContext("/timely-api/built-in-tool-node/", exchange -> {
-            path.set(exchange.getRequestURI().getPath());
-            auth.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String requestPath = exchange.getRequestURI().getPath();
+            String requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            String requestAuth = exchange.getRequestHeaders().getFirst("Authorization");
+            boolean python = requestPath.endsWith("/execute_python_code/invoke");
+            if (python) {
+                pythonBody.set(requestBody);
+                pythonCalls[0]++;
+            } else {
+                path.set(requestPath);
+                auth.set(requestAuth);
+                body.set(requestBody);
+            }
             // 토큰은 가장 최근에 받은 것만 통한다 (만료 흉내)
-            boolean fresh = ("Bearer jwt-" + tokenCount[0]).equals(auth.get());
-            byte[] reply = (fresh
+            boolean fresh = ("Bearer jwt-" + tokenCount[0]).equals(requestAuth);
+            String ok = !python
                     ? "{\"success\":true,\"name\":\"OpenaiTool\",\"output\":\"file-server:p_OPENAI_IMAGE_TEST.png\","
                     + "\"metadata\":{\"status\":\"SUCCEEDED\",\"type\":\"IMAGE_URL\"}}"
+                    : pythonFails[0]
+                    ? "{\"output\":\"{\\\"result\\\":\\\"Traceback\\\"}\",\"success\":true}"
+                    : "{\"output\":\"{\\\"result\\\":\\\"B64START" + java.util.Base64.getEncoder().encodeToString(pixel)
+                    + "B64END\\\"}\",\"price\":0.03,\"success\":true}";
+            byte[] reply = (fresh ? ok
                     : "{\"success\":false,\"status\":401,\"message\":\"Access token expired\"}").getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(fresh ? 201 : 401, reply.length);
             exchange.getResponseBody().write(reply);
@@ -727,8 +744,29 @@ public class DomainSelfCheck {
                     "이용 열쇠", "중계 서비스 키 오류 → 쉬운 한국어 안내");
 
             timelyKey(base[0], withPhotos, pixel, path, auth, body, tokenCount);
+            timelyPython(base[0], withPhotos, pixel, pythonBody, pythonCalls, pythonFails);
         } finally {
             server.stop(0);
+        }
+    }
+
+    /** 타임리: 파일 서버가 막혀도 파이썬 실행 도구로 그림을 꺼내고, 그것도 안 되면 예전 내려받기로 돌아간다. */
+    private static void timelyPython(String base, DressUpImageClient.Request withPhotos, byte[] pixel,
+                                     AtomicReference<String> pythonBody, int[] pythonCalls, boolean[] pythonFails)
+            throws Exception {
+        DressUpImageClient timely = new com.sadamda.external.TimelyDressUpClient("tgpt_s-abc123",
+                base + "/timely-api", base + "/timely-file", 5);
+        int before = pythonCalls[0];
+        check(java.util.Arrays.equals(timely.dressUp(withPhotos), pixel) && pythonCalls[0] == before + 1,
+                "타임리: execute_python_code 로 그림 꺼내기");
+        check(pythonBody.get().contains("\"fileUrls\":[\"file-server:p_OPENAI_IMAGE_TEST.png\"]")
+                && pythonBody.get().contains("/mnt/data/p_OPENAI_IMAGE_TEST.png"),
+                "타임리: file-server 이름을 파이썬 도구에 넘김");
+        pythonFails[0] = true;
+        try {
+            check(java.util.Arrays.equals(timely.dressUp(withPhotos), pixel), "타임리: 파이썬 도구가 실패하면 예전 내려받기");
+        } finally {
+            pythonFails[0] = false;
         }
     }
 
